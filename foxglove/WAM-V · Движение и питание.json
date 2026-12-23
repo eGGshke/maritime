@@ -1,0 +1,216 @@
+{
+  "configById": {
+    "Plot!wamvxy1": {
+      "foxglovePanelTitle": "Траектория · вид сверху",
+      "isSynced": false,
+      "showLegend": true,
+      "legendDisplay": "top",
+      "showValues": true,
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/pose.y_m",
+          "enabled": true,
+          "color": "#ffbe55",
+          "id": "8f459ca7-46c5-4c96-b4e2-f69481e44a78",
+          "label": "Y, м",
+          "showLine": true,
+          "lineSize": 2
+        }
+      ],
+      "xAxisVal": "custom",
+      "xAxisPath": {
+        "timestampMethod": "receiveTime",
+        "value": "/wamv/pose.x_m",
+        "enabled": true,
+        "color": "#ffbe55",
+        "id": "2e9587ba-521a-4356-bdcb-14e32e738e07",
+        "label": "X, м",
+        "showLine": true,
+        "lineSize": 2
+      },
+      "xAxisLabel": "X, м",
+      "yAxisLabel": "Y, м",
+      "axisScalesMode": "lockedScales"
+    },
+    "Plot!wamvzz1": {
+      "foxglovePanelTitle": "Высота корпуса",
+      "isSynced": true,
+      "showLegend": true,
+      "legendDisplay": "top",
+      "showValues": true,
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/pose.z_m",
+          "enabled": true,
+          "color": "#3ddfca",
+          "id": "93a1a790-4146-4ceb-8f9d-25e9dcf694fd",
+          "label": "Z, м",
+          "showLine": true,
+          "lineSize": 2
+        }
+      ]
+    },
+    "Plot!wamvyaw": {
+      "foxglovePanelTitle": "Рыскание относительно оси X",
+      "isSynced": true,
+      "showLegend": true,
+      "legendDisplay": "top",
+      "showValues": true,
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/pose.yaw_deg",
+          "enabled": true,
+          "color": "#b29bff",
+          "id": "a28ee19b-e8bf-41b2-a9f9-b1707e87eec8",
+          "label": "Угол, °",
+          "showLine": true,
+          "lineSize": 2
+        }
+      ]
+    },
+    "Plot!wamvvxy": {
+      "foxglovePanelTitle": "Горизонтальная скорость",
+      "isSynced": true,
+      "showLegend": true,
+      "legendDisplay": "top",
+      "showValues": true,
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/foxglove_script/wamv_motion.speed_xy_mps",
+          "enabled": true,
+          "color": "#ff9264",
+          "id": "1662ba92-d861-4708-8bd9-d3660ef5c396",
+          "label": "Скорость в плоскости XY, м/с",
+          "showLine": true,
+          "lineSize": 2
+        }
+      ]
+    },
+    "Plot!wamvvzz": {
+      "foxglovePanelTitle": "Вертикальная скорость",
+      "isSynced": true,
+      "showLegend": true,
+      "legendDisplay": "top",
+      "showValues": true,
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/foxglove_script/wamv_motion.speed_z_mps",
+          "enabled": true,
+          "color": "#55baff",
+          "id": "5b0f749b-be48-4434-8dbe-00949b5303cf",
+          "label": "Скорость по Z, м/с",
+          "showLine": true,
+          "lineSize": 2
+        }
+      ]
+    },
+    "Plot!wamvrat": {
+      "foxglovePanelTitle": "Скорость рыскания",
+      "isSynced": true,
+      "showLegend": true,
+      "legendDisplay": "top",
+      "showValues": true,
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/foxglove_script/wamv_motion.yaw_rate_dps",
+          "enabled": true,
+          "color": "#f694ce",
+          "id": "a0d8aa2d-74bb-44f4-bbab-4c4762b3d115",
+          "label": "Угловая скорость, °/с",
+          "showLine": true,
+          "lineSize": 2
+        }
+      ]
+    },
+    "Plot!wamvsoc": {
+      "foxglovePanelTitle": "Заряд батареи · Gazebo",
+      "isSynced": true,
+      "showLegend": true,
+      "legendDisplay": "top",
+      "showValues": true,
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/battery.soc_pct",
+          "enabled": true,
+          "color": "#8bdd65",
+          "id": "50ff602f-eb04-483b-9322-3a172f8cc965",
+          "label": "Уровень заряда, %",
+          "showLine": true,
+          "lineSize": 2
+        }
+      ]
+    },
+    "Plot!wamvamp": {
+      "foxglovePanelTitle": "Ток батареи · Gazebo",
+      "isSynced": true,
+      "showLegend": true,
+      "legendDisplay": "top",
+      "showValues": true,
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/battery.current_a",
+          "enabled": true,
+          "color": "#ffcf4d",
+          "id": "0f37f84f-7908-418f-8e48-6aa0905055b0",
+          "label": "Ток, А  ·  + заряд  /  − разряд",
+          "showLine": true,
+          "lineSize": 2
+        }
+      ]
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {
+    "3cf5b837-26b3-4e73-9a9f-d40968f3cbc4": {
+      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/wamv/pose\"];\nexport const output = \"/foxglove_script/wamv_motion\";\n\ntype Pose = {\n  sim_s: number;\n  x_m: number;\n  y_m: number;\n  z_m: number;\n  yaw_deg: number;\n};\n\ntype Motion = {\n  speed_xy_mps: number;\n  speed_z_mps: number;\n  yaw_rate_dps: number;\n};\n\nlet previous: Pose | undefined;\n\nexport default function script(event: Input<\"/wamv/pose\">): Motion | undefined {\n  // Мост передаёт JSON без описания полей. Проверяем данные перед расчётом.\n  const pose = event.message as unknown as Pose;\n  if (![pose.sim_s, pose.x_m, pose.y_m, pose.z_m, pose.yaw_deg].every(Number.isFinite)) {\n    previous = undefined;\n    return;\n  }\n\n  const prev = previous;\n  previous = pose;\n  if (!prev) return;\n\n  // Используем секунды Gazebo. После сброса времени или разрыва начинаем новую пару.\n  const dt = pose.sim_s - prev.sim_s;\n  if (dt <= 0 || dt > 0.5) return;\n\n  const dx = pose.x_m - prev.x_m;\n  const dy = pose.y_m - prev.y_m;\n  // При переходе через ±180° выбираем кратчайший поворот.\n  const dyaw = ((pose.yaw_deg - prev.yaw_deg + 540) % 360) - 180;\n  return {\n    speed_xy_mps: Math.hypot(dx, dy) / dt,\n    speed_z_mps: (pose.z_m - prev.z_m) / dt,\n    yaw_rate_dps: dyaw / dt,\n  };\n}\n",
+      "name": "WAM-V · Скорости"
+    }
+  },
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": {
+    "direction": "row",
+    "first": {
+      "direction": "row",
+      "first": {
+        "direction": "column",
+        "first": "Plot!wamvxy1",
+        "second": "Plot!wamvvxy",
+        "splitPercentage": 50
+      },
+      "second": {
+        "direction": "column",
+        "first": "Plot!wamvzz1",
+        "second": "Plot!wamvvzz",
+        "splitPercentage": 50
+      },
+      "splitPercentage": 50
+    },
+    "second": {
+      "direction": "row",
+      "first": {
+        "direction": "column",
+        "first": "Plot!wamvyaw",
+        "second": "Plot!wamvrat",
+        "splitPercentage": 50
+      },
+      "second": {
+        "direction": "column",
+        "first": "Plot!wamvsoc",
+        "second": "Plot!wamvamp",
+        "splitPercentage": 50
+      },
+      "splitPercentage": 50
+    },
+    "splitPercentage": 50
+  }
+}

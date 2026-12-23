@@ -1,0 +1,48 @@
+{
+  "configById": {
+    "Plot!46ms9ss": {
+      "foxglovePanelTitle": "вертикальная координата катера в метрах",
+      "isSynced": true,
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/pose.z_m",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "f3f2e5a8-7f0f-45c2-91ff-c4e605d22a28"
+        }
+      ]
+    },
+    "Plot!2grt08a": {
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/pose.sim_s",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "38f843de-df5e-4d23-84d1-89d942dad480"
+        }
+      ],
+      "foxglovePanelTitle": "время внутри симуляции"
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {
+    "34ff1f17-467b-48c1-8922-09ba1298641f": {
+      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/training/balance\"];\nexport const output = \"/foxglove_script/balance\";\n\ntype Output = {\n  elapsed_s: number;\n  sample_id: number;\n  min_cell: number;\n  min_v: number;\n  max_v: number;\n  spread_mv: number;\n  missed: number;\n};\n\nlet previousId: number | undefined;\n\nexport default function script(event: Input<\"/training/balance\">): Output {\n  const { elapsed_s, sample_id, cell_v } = event.message;\n\n  const min = Math.min(...cell_v);\n  const max = Math.max(...cell_v);\n\n  const missed =\n    previousId === undefined ? 0 : Math.max(0, sample_id - previousId - 1);\n\n  previousId = sample_id;\n\n  return {\n    elapsed_s,\n    sample_id,\n    min_cell: cell_v.indexOf(min) + 1,\n    min_v: min,\n    max_v: max,\n    spread_mv: Math.round((max - min) * 1000),\n    missed,\n  };\n}\n",
+      "name": "Balance Diagnostics"
+    },
+    "c25c98cc-98ad-465b-8cc3-49d70273742c": {
+      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/training/boat\", \"/training/balance\"];\n\nexport const output = \"/foxglove_script/balance_freshness\";\n\ntype Output = {\n  elapsed_s: number;\n  age_ms: number;\n  stale: boolean;\n};\n\nconst timeoutMs = 500;\n\nlet lastBalanceMs: number | undefined;\nlet previousTimeMs: number | undefined;\n\nexport default function script(\n  event: Input<\"/training/boat\"> | Input<\"/training/balance\">,\n): Output | undefined {\n  const nowMs = Math.round(event.message.elapsed_s * 1000);\n\n  // Обработка перемотки записи назад\n  if (previousTimeMs !== undefined && nowMs < previousTimeMs) {\n    lastBalanceMs = undefined;\n  }\n\n  previousTimeMs = nowMs;\n\n  // Получили новое сообщение балансировщика\n  if (event.topic === \"/training/balance\") {\n    lastBalanceMs = nowMs;\n  }\n\n  // Ожидаем первое измерение\n  if (lastBalanceMs === undefined) {\n    return;\n  }\n\n  const ageMs = nowMs - lastBalanceMs;\n\n  return {\n    elapsed_s: event.message.elapsed_s,\n    age_ms: ageMs,\n    stale: ageMs > timeoutMs,\n  };\n}\n",
+      "name": "Balance Freshness"
+    }
+  },
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": {
+    "direction": "row",
+    "first": "Plot!2grt08a",
+    "second": "Plot!46ms9ss"
+  }
+}
