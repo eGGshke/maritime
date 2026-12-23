@@ -1,23 +1,39 @@
 #pragma once
 
+#include <cstdint>
+
 namespace maritime
 {
-// Only these four flags travel from Gazebo GUI to the simulation server.
-enum Key { Forward = 1, Left = 2, Back = 4, Right = 8 };
+
+enum Key : std::int32_t
+{
+    Forward = 1 << 0,
+    Left    = 1 << 1,
+    Back    = 1 << 2,
+    Right   = 1 << 3
+};
+
+inline constexpr auto kAllKeys = Forward | Left | Back | Right;
+
+inline constexpr int kSurgeThrustN = 40;
+inline constexpr int kYawThrustN   = 20;
 
 struct Thrust
 {
-  int left;
-  int right;
+    int left{0};
+    int right{0};
 };
 
-inline Thrust Mix(int keys)
+[[nodiscard]] constexpr Thrust Mix(std::int32_t keys) noexcept
 {
-  if (keys < 0 || keys > 15)
-    return {0, 0};
-  const int surge = 40 * (bool(keys & Forward) - bool(keys & Back));
-  const int yaw = 20 * (bool(keys & Left) - bool(keys & Right));
-  // The left propeller is at +Y, so more thrust on the right turns left.
-  return {surge - yaw, surge + yaw};
+    if (keys < 0 || (keys & ~kAllKeys) != 0)
+        return {};
+
+    const int surge = kSurgeThrustN * (((keys & Forward) != 0) - ((keys & Back) != 0));
+
+    const int yaw = kYawThrustN * (((keys & Left) != 0) - ((keys & Right) != 0));
+
+    return {surge - yaw, surge + yaw};
 }
-}
+
+} // namespace maritime

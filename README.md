@@ -12,6 +12,8 @@
 - [stop.command](stop.command) завершает только сеанс Sydney Regatta. Первую сессию запускали по частям, для её полной остановки используй этот файл.
 - [build.command](build.command) пересобирает плагины после изменения C++. При отсутствии библиотек запуск вызывает сборку автоматически.
 
+**Результат P0 (23.12.2026):** устранена ошибка линковки `duplicate symbol '_GzPluginHook'`. `sim/CMakeLists.txt` содержит отдельные цели `WamvKeys` и `WamvDrive`; GUI-исходник больше не входит в другие библиотеки и тест. В чистой сборке `build/p0-clean.QH5Da0/` успешно собраны все семь библиотек и `WamvKeysTest`. `gz plugin --info` подтвердил отдельные регистрации GUI и серверного плагина. Рабочие библиотеки в корне `build/` не заменялись; перед следующим запуском достаточно выполнить `./build.command`. [Разбор P0](../../chat-bpla/current.md#p0--границы-целей-cmake).
+
 В Foxglove при необходимости выбери Foxglove WebSocket и адрес `ws://127.0.0.1:8766`. При паузе в Gazebo новые точки перестанут поступать, а после продолжения расчёта графики снова начнут обновляться. Чтобы вернуть катер в кадр, дважды щёлкни по `wamv` в дереве сцены.
 
 ## Управление катером с клавиатуры
@@ -100,6 +102,8 @@ gz topic -t /model/wamv/battery/main/recharge/stop -m gz.msgs.Boolean -p 'data: 
 
 ## Где менять код
 
+Для C/C++ используем проектный файл [`.clang-format`](.clang-format): Allman, отступ 4 пробела, без табуляции, 100 колонок, `Type *ptr` и `Type &ref`. Порядок `#include` сохраняется. В CLion выбран встроенный Clang-Format (Settings → Editor → Code Style → C/C++); формат применяется к исходникам в `maritime/`. Существующие исходники массово не переформатировались.
+
 | Файл или папка | Назначение |
 |---|---|
 | [sim/worlds](sim/worlds/) | Положение камеры, состав сцены и параметры волн |
@@ -134,6 +138,18 @@ source env.sh
 [Разбор кода](../../chat-bpla/lessons/03-pose-subscriber.md) · [Пауза и ручные шаги из второго терминала](../../chat-bpla/lessons/04-world-control.md)
 
 Из той же папки можно проверить обработчик без запуска сервера командой `.venv/bin/python -m unittest discover -s tests -v`.
+
+## Topic и Service на Python
+
+[Пример занятия 4](exercises/topic_service.py) запускает отдельный сервер без GUI в своём разделе Gazebo Transport. Он использует собранные библиотеки из `build/`. Рабочий сеанс и Foxglove можно оставить в прежнем состоянии.
+
+```bash
+cd /Users/user/dev/bpla/develop/maritime
+source env.sh
+.venv/bin/python exercises/topic_service.py
+```
+
+Пример публикует команду W, измеряет смещение, ставит мир на паузу и возобновляет расчёт. После выполнения [задания на 125 шагов](../../chat-bpla/lessons/04-world-control.md#topic-и-service-на-python) проверь свою функцию командой `.venv/bin/python exercises/topic_service.py --practice`. Пока в функции стоит заготовка, этот режим выведет подсказку и завершится до запуска Gazebo.
 
 ## Проверка
 

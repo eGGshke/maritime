@@ -40,14 +40,40 @@ install(
   DESTINATION lib)
 
 # Keyboard panel in the Gazebo window
-add_library(WamvKeys SHARED src/WamvKeys.cc src/WamvKeys.qrc)
+add_library(WamvKeys SHARED
+  src/WamvKeys.cc
+  src/WamvKeys.qrc
+)
 set_target_properties(WamvKeys PROPERTIES AUTORCC ON)
-target_link_libraries(WamvKeys PRIVATE gz-gui8::gz-gui8 gz-plugin2::register)
+target_compile_features(WamvKeys PRIVATE cxx_std_17)
+target_link_libraries(WamvKeys PRIVATE
+  gz-gui8::gz-gui8
+  gz-plugin${GZ_PLUGIN_VER}::register
+  gz-msgs${GZ_MSGS_VER}::gz-msgs${GZ_MSGS_VER}
+  gz-transport${GZ_TRANSPORT_VER}::gz-transport${GZ_TRANSPORT_VER}
+)
 install(TARGETS WamvKeys DESTINATION lib)
 
+# The test loads the plugin through Gazebo GUI at runtime.
 add_executable(WamvKeysTest EXCLUDE_FROM_ALL ../tests/WamvKeysTest.cc)
-target_link_libraries(WamvKeysTest PRIVATE gz-gui8::gz-gui8)
+target_compile_features(WamvKeysTest PRIVATE cxx_std_17)
+target_link_libraries(WamvKeysTest PRIVATE
+  gz-gui8::gz-gui8
+  gz-msgs${GZ_MSGS_VER}::gz-msgs${GZ_MSGS_VER}
+  gz-transport${GZ_TRANSPORT_VER}::gz-transport${GZ_TRANSPORT_VER}
+)
 add_dependencies(WamvKeysTest WamvKeys)
+
+# Keyboard command adapter on the simulation server
+add_library(WamvDrive SHARED src/WamvDrive.cc)
+target_compile_features(WamvDrive PRIVATE cxx_std_17)
+target_link_libraries(WamvDrive PRIVATE
+  gz-sim${GZ_SIM_VER}::core
+  gz-plugin${GZ_PLUGIN_VER}::register
+  gz-msgs${GZ_MSGS_VER}::gz-msgs${GZ_MSGS_VER}
+  gz-transport${GZ_TRANSPORT_VER}::gz-transport${GZ_TRANSPORT_VER}
+)
+install(TARGETS WamvDrive DESTINATION lib)
 
 # Other plugins
 list(APPEND MARITIME_GZ_PLUGINS
@@ -55,7 +81,6 @@ list(APPEND MARITIME_GZ_PLUGINS
   PublisherPlugin
   Surface
   WaveVisual
-  WamvDrive
 )
 
 foreach(PLUGIN ${MARITIME_GZ_PLUGINS})
