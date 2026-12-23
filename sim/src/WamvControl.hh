@@ -13,8 +13,14 @@ enum Key : std::int32_t
     Right   = 1 << 3
 };
 
-inline constexpr auto kAllKeys = Forward | Left | Back | Right;
+enum class DriveState
+{
+    Idle,
+    Active,
+    StopPending
+};
 
+inline constexpr auto kAllKeys     = Forward | Left | Back | Right;
 inline constexpr int kSurgeThrustN = 40;
 inline constexpr int kYawThrustN   = 20;
 
@@ -22,6 +28,17 @@ struct Thrust
 {
     int left{0};
     int right{0};
+};
+
+struct PublishResult
+{
+    bool leftOk;
+    bool rightOk;
+
+    [[nodiscard]] bool BothOk() const noexcept
+    {
+        return leftOk && rightOk;
+    }
 };
 
 [[nodiscard]] constexpr Thrust Mix(std::int32_t keys) noexcept
