@@ -112,6 +112,8 @@ gz topic -t /model/wamv/battery/main/recharge/stop -m gz.msgs.Boolean -p 'data: 
 
 Модули Python-моста размещаем в [bridge/](bridge/), разделяя их по задачам на небольшие модули. Для [практики 5.2](../05-foxglove-control.md#практика-52) подготовлена папка [bridge/simulation/](bridge/simulation/). Путь запуска `bridge.py` сохраняется.
 
+В Python-мосте строки объявляем в константах уровня модуля. Параметры запуска и входные топики Gazebo находятся в [bridge.py](bridge.py), схема сервиса в [control_service.py](bridge/simulation/control_service.py), выходные топики и поля в [telemetry/](bridge/telemetry/). При прямом запуске моста порт задаётся через `WAMV_PORT`, по умолчанию 8766. [Проверки](tests/test_bridge_constants.py) контролируют размещение строк и схему сервиса.
+
 Для C/C++ используем проектный файл [`.clang-format`](.clang-format): Allman, отступ 4 пробела, без табуляции, 100 колонок, `Type *ptr` и `Type &ref`. Порядок `#include` сохраняется. В CLion выбран встроенный Clang-Format (Settings → Editor → Code Style → C/C++); формат применяется к исходникам в `maritime/`. Существующие исходники массово не переформатировались.
 
 Если CLion показывает `This file does not belong to any project target` и не переходит к объявлениям Gazebo, проверь Settings → Build, Execution, Deployment → CMake → Debug → CMake options: нужен `-DCMAKE_PREFIX_PATH=/opt/homebrew/opt/qt@5`. В кэше Debug обнаружен `Qt5_DIR-NOTFOUND`; с указанным параметром отдельная Debug-конфигурация успешно сгенерировала `WamvDrive` и пути к заголовкам Gazebo. После изменения параметра перезагрузи CMake в IDE. Повторная проверка 23.12.2026: Debug-кэш теперь содержит правильные `CMAKE_PREFIX_PATH` и `Qt5_DIR`; навигацию в самой IDE повторно не проверяли.

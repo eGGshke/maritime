@@ -1,19 +1,46 @@
 import json
+
 import foxglove
+
+JSON_ENCODING = "json"
+SCHEMA_ENCODING = "jsonschema"
+SCHEMA_TYPE = "type"
+SCHEMA_PROPERTIES = "properties"
+SCHEMA_ENUM = "enum"
+SCHEMA_REQUIRED = "required"
+SCHEMA_ADDITIONAL_PROPERTIES = "additionalProperties"
+OBJECT_TYPE = "object"
+STRING_TYPE = "string"
+
+SERVICE_NAME = "/sim/control"
+SERVICE_TYPE = "SimControl"
+REQUEST_TYPE = "SimRequest"
+RESPONSE_TYPE = "SimReply"
+ACTION_FIELD = "action"
+RESULT_FIELD = "result"
+
+PING = "ping"
+PONG = "pong"
+INVALID = "invalid"
+ACTIONS = (PING, "pause", "step_125", "play")
+RESULTS = (
+    PONG, INVALID, "stale", "busy", "pause_required", "accepted", "rejected", "unknown",
+)
+
 
 def create_message_schema(name, field, values):
     spec = {
-        "type": "object",
-        "properties": {field: {"type": "string", "enum": values}},
-        "required": [field],
-        "additionalProperties": False,
+        SCHEMA_TYPE: OBJECT_TYPE,
+        SCHEMA_PROPERTIES: {field: {SCHEMA_TYPE: STRING_TYPE, SCHEMA_ENUM: values}},
+        SCHEMA_REQUIRED: [field],
+        SCHEMA_ADDITIONAL_PROPERTIES: False,
     }
 
     return foxglove.MessageSchema(
-        encoding="json",
+        encoding=JSON_ENCODING,
         schema=foxglove.Schema(
             name=name,
-            encoding="jsonschema",
+            encoding=SCHEMA_ENCODING,
             data=json.dumps(spec).encode()
         ),
     )
@@ -21,31 +48,28 @@ def create_message_schema(name, field, values):
 
 def create_control_service(handler):
     schema = foxglove.ServiceSchema(
-        "SimControl",
-        request=create_message_schema("SimRequest", "action", ["ping", "pause", "step_125", "play"]),
-        response=create_message_schema("SimReply", "result", [
-            "pong", "invalid", "stale", "busy", "pause_required",
-            "accepted", "rejected", "unknown",
-        ]),
+        SERVICE_TYPE,
+        request=create_message_schema(REQUEST_TYPE, ACTION_FIELD, ACTIONS),
+        response=create_message_schema(RESPONSE_TYPE, RESULT_FIELD, RESULTS),
     )
 
-    return foxglove.Service("/sim/control", schema=schema, handler=handler)
+    return foxglove.Service(SERVICE_NAME, schema=schema, handler=handler)
 
 
 def encode_response(result):
-    return json.dumps({"result": result}).encode()
+    return json.dumps({RESULT_FIELD: result}).encode()
 
 
 def handle_control_request(request):
-    if request.encoding != "json":
-        return encode_response("invalid")
+    if request.encoding != JSON_ENCODING:
+        return encode_response(INVALID)
 
     try:
         payload = json.loads(request.payload)
     except (json.JSONDecodeError, UnicodeDecodeError):
-        return encode_response("invalid")
+        return encode_response(INVALID)
 
-    if payload == {"action": "ping"}:
-        return encode_response("pong")
+    if payload == {ACTION_FIELD: PING}:
+        return encode_response(PONG)
 
-    return encode_response("invalid")
+    return encode_response(INVALID)
