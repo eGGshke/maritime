@@ -1,0 +1,9 @@
+class SimulationState:
+    def __init__(self):
+        ...
+
+    def update(self, paused, iterations, sim_time_ns):
+        ...
+
+    def snapshot(self):
+        ...

@@ -1,0 +1,9 @@
+class WorldControlClient:
+    def pause(self):
+        ...
+
+    def play(self):
+        ...
+
+    def step(self, count: int):
+        ...
