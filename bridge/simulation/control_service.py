@@ -2,29 +2,27 @@ import json
 
 import foxglove
 
-JSON_ENCODING = "json"
-SCHEMA_ENCODING = "jsonschema"
-SCHEMA_TYPE = "type"
-SCHEMA_PROPERTIES = "properties"
-SCHEMA_ENUM = "enum"
-SCHEMA_REQUIRED = "required"
-SCHEMA_ADDITIONAL_PROPERTIES = "additionalProperties"
-OBJECT_TYPE = "object"
-STRING_TYPE = "string"
-
-SERVICE_NAME = "/sim/control"
-SERVICE_TYPE = "SimControl"
-REQUEST_TYPE = "SimRequest"
-RESPONSE_TYPE = "SimReply"
-ACTION_FIELD = "action"
-RESULT_FIELD = "result"
-
-PING = "ping"
-PONG = "pong"
-INVALID = "invalid"
-ACTIONS = (PING, "pause", "step_125", "play")
-RESULTS = (
-    PONG, INVALID, "stale", "busy", "pause_required", "accepted", "rejected", "unknown",
+from bridge.simulation import (
+    ACTIONS,
+    ACTION_FIELD,
+    INVALID,
+    JSON_ENCODING,
+    OBJECT_TYPE,
+    PING,
+    PONG,
+    REQUEST_TYPE,
+    RESPONSE_TYPE,
+    RESULTS,
+    RESULT_FIELD,
+    SCHEMA_ADDITIONAL_PROPERTIES,
+    SCHEMA_ENCODING,
+    SCHEMA_ENUM,
+    SCHEMA_PROPERTIES,
+    SCHEMA_REQUIRED,
+    SCHEMA_TYPE,
+    SERVICE_NAME,
+    SERVICE_TYPE,
+    STRING_TYPE,
 )
 
 

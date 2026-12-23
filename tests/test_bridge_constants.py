@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ENTRYPOINT = ROOT / "bridge.py"
 MODULES = ROOT / "bridge"
 PYTHON_FILES = "*.py"
+PACKAGE_INIT = "__init__.py"
 JSON_ENCODING = "json"
 SCHEMA_ENCODING = "jsonschema"
 SERVICE = "/sim/control"
@@ -28,7 +29,7 @@ EXTRA_FIELDS = "additionalProperties"
 
 
 class BridgeConstantsTest(unittest.TestCase):
-    def test_string_literals_only_in_module_constants(self):
+    def test_constants_only_in_package_initializers(self):
         for path in [ENTRYPOINT, *sorted(MODULES.rglob(PYTHON_FILES))]:
             with self.subTest(module=path.relative_to(ROOT)):
                 tree = ast.parse(path.read_bytes(), filename=str(path))
@@ -37,6 +38,7 @@ class BridgeConstantsTest(unittest.TestCase):
                     if isinstance(stmt, (ast.Assign, ast.AnnAssign)):
                         targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
                         if all(isinstance(t, ast.Name) and t.id.isupper() for t in targets):
+                            self.assertEqual(path.name, PACKAGE_INIT, ast.unparse(stmt))
                             allowed.update(ast.walk(stmt))
                 # Строки документации не участвуют в логике моста.
                 for node in ast.walk(tree):

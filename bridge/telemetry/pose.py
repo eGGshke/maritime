@@ -3,15 +3,18 @@ import math
 
 import foxglove
 
-from bridge.telemetry import SIM_TIME_FIELD
-
-MODEL_NAME = "wamv"
-FOXGLOVE_POSE_TOPIC = "/wamv/pose"
-POSE_LABEL = "WAM-V:"
-X_FIELD = "x_m"
-Y_FIELD = "y_m"
-Z_FIELD = "z_m"
-YAW_FIELD = "yaw_deg"
+from bridge.telemetry import (
+    FOXGLOVE_POSE_TOPIC,
+    MODEL_NAME,
+    NS_PER_SECOND,
+    POSE_LABEL,
+    PUBLISH_INTERVAL_NS,
+    SIM_TIME_FIELD,
+    X_FIELD,
+    YAW_FIELD,
+    Y_FIELD,
+    Z_FIELD,
+)
 
 last_pose_ns = None
 
@@ -19,9 +22,9 @@ last_pose_ns = None
 def on_pose(msg):
     global last_pose_ns
     stamp = msg.header.stamp
-    ns = stamp.sec * 1_000_000_000 + stamp.nsec
+    ns = stamp.sec * NS_PER_SECOND + stamp.nsec
 
-    if last_pose_ns is not None and 0 <= ns - last_pose_ns < 100_000_000:
+    if last_pose_ns is not None and 0 <= ns - last_pose_ns < PUBLISH_INTERVAL_NS:
         return
 
     for model in msg.pose:
@@ -31,7 +34,7 @@ def on_pose(msg):
         p, q = model.position, model.orientation
         yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
         data = {
-            SIM_TIME_FIELD: ns / 1e9,
+            SIM_TIME_FIELD: ns / NS_PER_SECOND,
             X_FIELD: p.x,
             Y_FIELD: p.y,
             Z_FIELD: p.z,

@@ -1,14 +1,14 @@
 # Gazebo Maritime · WAM-V и Foxglove
 
-[План обучения](PLAN.md) · [Кадр из Gazebo](shots/live.png) · [Мир](sim/worlds/sydney_regatta.sdf) · [Катер](sim/models/wam-v/model.sdf) · [Вода](sim/models/coast_waves/model.sdf)
+[План обучения](../PLAN.md) · [Кадр из Gazebo](shots/live.png) · [Мир](sim/worlds/sydney_regatta.sdf) · [Катер](sim/models/wam-v/model.sdf) · [Вода](sim/models/coast_waves/model.sdf)
 
 Рабочая папка для всего учебного кода — `develop/maritime/`. Основной стенд запускает WAM-V в Sydney Regatta и передаёт положение катера и состояние батареи в Foxglove. Он собран на базе [примера для Gazebo Sim 8](https://gazebosim.org/api/sim/8/surface_vehicles.html) под macOS на Apple Silicon с Metal. ROS 2 и Docker для этого запуска не нужны. Соревновательные задачи VRX и управление через автопилот в комплект не входят.
 
 ## Текущая задача
 
-В [рабочем плане](PLAN.md) четыре приоритета. Сначала управление из Foxglove, затем датчики и параметры существующего WAM-V, изменение среды на ходу и две камеры. Создание 3D-моделей изучаем обзорно.
+В [рабочем плане](../PLAN.md) четыре приоритета. Сначала управление из Foxglove, затем датчики и параметры существующего WAM-V, изменение среды на ходу и две камеры. Создание 3D-моделей изучаем обзорно.
 
-**[Занятие 5](../05-foxglove-control.md)** посвящено паузе, 125 шагам и возобновлению симуляции из Foxglove. [Мост](bridge.py) передаёт позу и батарею, а сервис `/sim/control` пока отвечает только на `ping`. [Проверку Service Call](../05-foxglove-control.md#проверка-ping-в-desktop) можно выполнить без Gazebo. Независимый пример управления миром уже работает через [Python и Gazebo Transport](#topic-и-service-на-python).
+**[Занятие 5](../05-foxglove-control.md)** посвящено паузе, 125 шагам и возобновлению симуляции из Foxglove. [Мост](bridge.py) передаёт позу и батарею, а сервис `/sim/control` пока отвечает только на `ping`. [Проверку Service Call](../05-foxglove-control.md#515-проверка-ping-в-desktop) можно выполнить без Gazebo. Независимый пример управления миром уже работает через [Python и Gazebo Transport](#topic-и-service-на-python).
 
 ## Запуск
 
@@ -110,9 +110,9 @@ gz topic -t /model/wamv/battery/main/recharge/stop -m gz.msgs.Boolean -p 'data: 
 
 ## Где менять код
 
-Модули Python-моста размещаем в [bridge/](bridge/), разделяя их по задачам на небольшие модули. Для [практики 5.2](../05-foxglove-control.md#практика-52) подготовлена папка [bridge/simulation/](bridge/simulation/). Путь запуска `bridge.py` сохраняется.
+Модули Python-моста размещаем в [bridge/](bridge/), разделяя их по задачам на небольшие модули. Для [практики 5.2](../05-foxglove-control.md#52-состояние-мира-и-simulationstate) подготовлена папка [bridge/simulation/](bridge/simulation/). Путь запуска `bridge.py` сохраняется.
 
-В Python-мосте строки объявляем в константах уровня модуля. Параметры запуска и входные топики Gazebo находятся в [bridge.py](bridge.py), схема сервиса в [control_service.py](bridge/simulation/control_service.py), выходные топики и поля в [telemetry/](bridge/telemetry/). При прямом запуске моста порт задаётся через `WAMV_PORT`, по умолчанию 8766. [Проверки](tests/test_bridge_constants.py) контролируют размещение строк и схему сервиса.
+Константы моста объявляем в файлах `__init__.py`. [bridge](bridge/__init__.py) содержит параметры запуска, входные топики Gazebo и общие значения, [simulation](bridge/simulation/__init__.py) — поля состояния и схему сервиса, [telemetry](bridge/telemetry/__init__.py) — поля и выходные топики телеметрии. При прямом запуске моста порт задаётся через `WAMV_PORT`, по умолчанию 8766. [Проверки](tests/test_bridge_constants.py) контролируют размещение строк и схему сервиса.
 
 Для C/C++ используем проектный файл [`.clang-format`](.clang-format): Allman, отступ 4 пробела, без табуляции, 100 колонок, `Type *ptr` и `Type &ref`. Порядок `#include` сохраняется. В CLion выбран встроенный Clang-Format (Settings → Editor → Code Style → C/C++); формат применяется к исходникам в `maritime/`. Существующие исходники массово не переформатировались.
 
@@ -167,7 +167,7 @@ source env.sh
 
 ## Проверка
 
-В [конфигурации Python tests в CLion](../05-foxglove-control.md#запуск-из-clion) выбери папку `maritime/tests` как цель и `maritime` как рабочую папку. Проверить поиск из корня проекта можно командой `.venv/bin/python -m unittest discover -s tests -t . -v`.
+В [конфигурации Python tests в CLion](../05-foxglove-control.md#55-запуск-тестов-в-clion) выбери папку `maritime/tests` как цель и `maritime` как рабочую папку. Проверить поиск из корня проекта можно командой `.venv/bin/python -m unittest discover -s tests -t . -v`.
 
 Все интеграционные тесты храним в [tests/](tests/). [Проверка сервиса Foxglove](tests/test_foxglove_service.py) запускает собственный `bridge.py` на свободном локальном порту в отдельном разделе Gazebo Transport. Клиент проверяет объявление `/sim/control`, ответы `ping → pong` и `pause → invalid`, затем закрывает соединение и завершает тестовый процесс. Запускать мир или Foxglove Desktop не требуется.
 
@@ -178,6 +178,8 @@ source env.sh
 ```
 
 Тест входит в `unittest discover -s tests`. Когда мост начнёт принимать `pause`, для отрицательной проверки выбери неподдерживаемую команду.
+
+[Четыре модульные проверки SimulationState](tests/test_simulation_state.py) можно запустить без сервера через `.venv/bin/python -m unittest -v tests.test_simulation_state`. Проверяются начальное состояние, подтверждение паузы, граница свежести, восстановление связи и запись полей под блокировкой.
 
 [Тесты состояния мира](tests/test_foxglove_state.py) запускают мост и передают ему тестовые сообщения Gazebo Transport. Три проверки охватывают ожидание данных, подтверждение паузы, обрыв и восстановление связи. До реализации `/sim/state` они ожидаемо завершаются ошибкой при поиске топика.
 

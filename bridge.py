@@ -6,23 +6,23 @@ from gz.msgs10.pose_v_pb2 import Pose_V
 from gz.transport13 import Node
 
 import foxglove
-from bridge.simulation.control_service import (
+from bridge import (
+    BATTERY_TOPIC,
+    DEFAULT_PORT,
     JSON_ENCODING,
+    MAIN_MODULE,
+    PORT_ENV,
+    POSE_TOPIC,
+    SERVER_HOST,
+    SERVER_NAME,
+    SUBSCRIPTION_ERROR,
+)
+from bridge.simulation.control_service import (
     create_control_service,
     handle_control_request,
 )
 from bridge.telemetry.battery import on_battery
 from bridge.telemetry.pose import on_pose
-
-MAIN_MODULE = "__main__"
-SERVER_NAME = "Sydney Regatta · WAM-V"
-SERVER_HOST = "127.0.0.1"
-PORT_ENV = "WAMV_PORT"
-DEFAULT_PORT = 8766
-
-POSE_TOPIC = "/world/sydney_regatta/dynamic_pose/info"
-BATTERY_TOPIC = "/model/wamv/battery/main/state"
-SUBSCRIPTION_ERROR = "Failed to subscribe to {topic}"
 
 
 if __name__ == MAIN_MODULE:

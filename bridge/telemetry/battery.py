@@ -3,17 +3,20 @@ import foxglove
 
 from gz.msgs10.battery_state_pb2 import BatteryState
 
-from bridge.telemetry import SIM_TIME_FIELD
-
-FOXGLOVE_BATTERY_TOPIC = "/wamv/battery"
-BATTERY_LABEL = "Battery:"
-SOC_FIELD = "soc_pct"
-CHARGE_FIELD = "charge_ah"
-CAPACITY_FIELD = "capacity_ah"
-VOLTAGE_FIELD = "voltage_v"
-CURRENT_FIELD = "current_a"
-POWER_FIELD = "power_w"
-STATUS_FIELD = "status"
+from bridge.telemetry import (
+    BATTERY_LABEL,
+    CAPACITY_FIELD,
+    CHARGE_FIELD,
+    CURRENT_FIELD,
+    FOXGLOVE_BATTERY_TOPIC,
+    NS_PER_SECOND,
+    POWER_FIELD,
+    PUBLISH_INTERVAL_NS,
+    SIM_TIME_FIELD,
+    SOC_FIELD,
+    STATUS_FIELD,
+    VOLTAGE_FIELD,
+)
 
 last_battery_ns = None
 
@@ -22,13 +25,13 @@ def on_battery(msg: BatteryState):
     global last_battery_ns
 
     stamp = msg.header.stamp
-    ns = stamp.sec * 1_000_000_000 + stamp.nsec
+    ns = stamp.sec * NS_PER_SECOND + stamp.nsec
 
-    if last_battery_ns is not None and 0 <= ns - last_battery_ns < 100_000_000:
+    if last_battery_ns is not None and 0 <= ns - last_battery_ns < PUBLISH_INTERVAL_NS:
         return
 
     data = {
-        SIM_TIME_FIELD: ns / 1e9,
+        SIM_TIME_FIELD: ns / NS_PER_SECOND,
         SOC_FIELD: min(100.0, max(0.0, msg.percentage)),
         CHARGE_FIELD: min(msg.capacity, max(0.0, msg.charge)),
         CAPACITY_FIELD: msg.capacity,
