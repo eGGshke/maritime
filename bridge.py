@@ -29,6 +29,9 @@ from bridge.simulation.state import SimulationState
 from bridge.simulation.stats import on_stats
 from bridge.telemetry.battery import on_battery
 from bridge.telemetry.pose import on_pose
+from bridge.engine.control_service import (
+    create_engine_control_service,
+)
 
 
 if __name__ == MAIN_MODULE:
@@ -38,7 +41,10 @@ if __name__ == MAIN_MODULE:
         port=int(os.environ.get(PORT_ENV, DEFAULT_PORT)),
         capabilities=[foxglove.Capability.Services],
         supported_encodings=[JSON_ENCODING],
-        services=[create_control_service(handle_control_request)]
+        services=[
+            create_control_service(handle_control_request),
+            create_engine_control_service()
+        ]
     )
 
     try:
