@@ -29,6 +29,7 @@ from bridge.simulation.control_service import create_control_service, handle_con
 from bridge.simulation.state import SimulationState
 from bridge.simulation.stats import on_stats
 from bridge.telemetry.battery import on_battery
+from bridge.telemetry.engine import EngineTelemetry
 from bridge.telemetry.pose import on_pose
 
 if __name__ == MAIN_MODULE:
@@ -40,8 +41,10 @@ if __name__ == MAIN_MODULE:
     server = None
 
     try:
-        state_channel = foxglove.Channel(SIM_STATE_TOPIC, schema=STATE_SCHEMA)
+        engine_telemetry = EngineTelemetry(controller)
+        engine_telemetry.subscribe(node)
 
+        state_channel = foxglove.Channel(SIM_STATE_TOPIC, schema=STATE_SCHEMA)
         for message_type, topic, callback in (
                 (Pose_V, POSE_TOPIC, on_pose),
                 (BatteryState, BATTERY_TOPIC, on_battery),
@@ -66,8 +69,13 @@ if __name__ == MAIN_MODULE:
         )
 
         while True:
+            started = time.monotonic()
+
             state_channel.log(state.snapshot())
-            time.sleep(STATE_PUBLISH_INTERVAL_S)
+            engine_telemetry.publish()
+
+            elapsed = time.monotonic() - started
+            time.sleep(max(0, STATE_PUBLISH_INTERVAL_S - elapsed))
 
     except KeyboardInterrupt:
         pass

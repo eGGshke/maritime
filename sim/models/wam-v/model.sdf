@@ -371,6 +371,15 @@
     <nAbsR>0.0</nAbsR>
   </plugin>
 
+  <plugin
+      filename="gz-sim-joint-state-publisher-system"
+      name="gz::sim::systems::JointStatePublisher">
+      <joint_name>left_engine_propeller_joint</joint_name>
+      <joint_name>right_engine_propeller_joint</joint_name>
+      <topic>/wamv/engine/joint_state</topic>
+      <update_rate>20</update_rate>
+  </plugin>
+
 </model>
 
 </sdf>

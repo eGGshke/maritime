@@ -1,3 +1,5 @@
+from bridge import NS_PER_SECOND
+
 SERVICE_NAME = "/wamv/engine/control"
 SERVICE_TYPE = "EngineControl"
 REQUEST_TYPE = "EngineRequest"
@@ -66,3 +68,12 @@ CONTROL_ERROR = "Engine control failed: %s, start=%s"
 UNKNOWN_RESULT = "Unknown engine control result: %s"
 HEARTBEAT_ERROR = "Engine heartbeat failed: %s"
 
+STOPPED = "stopped"
+STARTING = "starting"
+RUNNING = "running"
+STOPPING = "stopping"
+FAULT = "fault"
+
+ZERO_SPEED_RAD_S = 0.1
+VELOCITY_FRESH_LIMIT_NS = NS_PER_SECOND // 2
+TRANSITION_LIMIT_NS = NS_PER_SECOND

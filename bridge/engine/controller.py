@@ -1,7 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum, auto
 from threading import Event, Lock, Thread
-from time import monotonic
+from time import monotonic, monotonic_ns
 
 from bridge.engine import (
     ACCEPTED, BUSY, ENGINES, INVALID, REJECTED,
@@ -23,6 +23,18 @@ class Phase(Enum):
 class EngineSession:
     owner: int | None = None
     phase: Phase = Phase.IDLE
+    requested_changed_ns: int = field(default_factory=monotonic_ns)
+
+    @property
+    def requested_running(self):
+        return self.phase in (Phase.STARTING, Phase.ACTIVE)
+
+    def set_phase(self, phase):
+        previous = self.requested_running
+        self.phase = phase
+
+        if previous != self.requested_running:
+            self.requested_changed_ns = monotonic_ns()
 
 
 class EngineController:
@@ -39,6 +51,11 @@ class EngineController:
             Thread(target=self._run, args=(engine,))
             for engine in ENGINES
         )
+
+    def requested_state(self, engine):
+        with self._lock:
+            session = self._engines[engine]
+            return session.requested_running, session.requested_changed_ns
 
     def subscribe(self, client_id):
         with self._lock:
@@ -96,7 +113,6 @@ class EngineController:
             elapsed = monotonic() - started
             self._shutdown.wait(max(0, HEARTBEAT_INTERVAL_S - elapsed))
 
-    @staticmethod
     def command(self, client_id, engine, action):
         if engine not in self._engines:
             return INVALID
@@ -109,13 +125,14 @@ class EngineController:
 
         return INVALID
 
+    @staticmethod
     def _revoke(session):
         session.owner = None
 
         if session.phase is Phase.STARTING:
-            session.phase = Phase.CANCELLED_START
+            session.set_phase(Phase.CANCELLED_START)
         elif session.phase is Phase.ACTIVE:
-            session.phase = Phase.STOP_PENDING
+            session.set_phase(Phase.STOP_PENDING)
 
     def _start_denial(self):
         snapshot = self._state.snapshot()
@@ -150,21 +167,21 @@ class EngineController:
                 return BUSY
 
             session.owner = client_id
-            session.phase = Phase.STARTING
+            session.set_phase(Phase.STARTING)
 
         result = self._transport.start(engine)
 
         with self._lock:
             if session.phase is Phase.CANCELLED_START or self._start_denial() is not None:
                 session.owner = None
-                session.phase = Phase.STOP_PENDING
+                session.set_phase(Phase.STOP_PENDING)
                 return UNKNOWN if result == UNKNOWN else REJECTED
 
             if result == ACCEPTED:
-                session.phase = Phase.ACTIVE
+                session.set_phase(Phase.ACTIVE)
             else:
                 session.owner = None
-                session.phase = Phase.STOP_PENDING if result == UNKNOWN else Phase.IDLE
+                session.set_phase(Phase.STOP_PENDING if result == UNKNOWN else Phase.IDLE)
 
             return result
 
@@ -180,7 +197,7 @@ class EngineController:
                 return ACCEPTED
 
             session.owner = None
-            session.phase = Phase.STOPPING
+            session.set_phase(Phase.STOPPING)
 
         return self._send_stop(engine, session)
 
@@ -191,7 +208,7 @@ class EngineController:
             if session.phase is not Phase.STOP_PENDING:
                 return None
 
-            session.phase = Phase.STOPPING
+            session.set_phase(Phase.STOPPING)
 
         return self._send_stop(engine, session)
 
@@ -199,6 +216,6 @@ class EngineController:
         result = self._transport.stop(engine)
 
         with self._lock:
-            session.phase = Phase.IDLE if result == ACCEPTED else Phase.STOP_PENDING
+            session.set_phase(Phase.IDLE if result == ACCEPTED else Phase.STOP_PENDING)
 
         return result
