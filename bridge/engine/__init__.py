@@ -45,3 +45,23 @@ RESPONSE_SCHEMA = {
     "required": [RESULT_FIELD],
     "additionalProperties": False,
 }
+
+CONTROL_TOPICS = {
+    LEFT: "/model/wamv/engine/left/control",
+    RIGHT: "/model/wamv/engine/right/control",
+}
+
+HEARTBEAT_TOPICS = {
+    LEFT: "/model/wamv/engine/left/heartbeat",
+    RIGHT: "/model/wamv/engine/right/heartbeat",
+}
+
+HEARTBEAT_INTERVAL_S = 0.05
+REQUEST_TIMEOUT_MS = 1000
+
+TRANSPORT_RESULTS = (ACCEPTED, REJECTED, BUSY)
+
+ADVERTISE_ERROR = "Cannot advertise heartbeat: {}"
+CONTROL_ERROR = "Engine control failed: %s, start=%s"
+UNKNOWN_RESULT = "Unknown engine control result: %s"
+HEARTBEAT_ERROR = "Engine heartbeat failed: %s"
