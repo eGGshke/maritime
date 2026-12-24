@@ -11,17 +11,9 @@ from bridge.engine.control_service import (
 
 class EngineControlTest(unittest.TestCase):
     def call(self, payload, handler, encoding="json"):
-        request = SimpleNamespace(
-            encoding=encoding,
-            payload=payload,
-        )
+        request = SimpleNamespace(client_id=42, encoding=encoding, payload=payload)
 
-        return json.loads(
-            handle_control_request(
-                request,
-                on_command=handler,
-            )
-        )
+        return json.loads(handle_control_request(request, on_command=handler))
 
     def test_valid_commands(self):
         for engine in ("left", "right"):
@@ -33,14 +25,9 @@ class EngineControlTest(unittest.TestCase):
                         "action": action,
                     }).encode()
 
-                    self.assertEqual(
-                        self.call(payload, handler),
-                        {"result": "accepted"},
-                    )
+                    self.assertEqual(self.call(payload, handler),{"result": "accepted"}, "")
 
-                    handler.assert_called_once_with(
-                        engine, action,
-                    )
+                    handler.assert_called_once_with(42, engine, action)
 
     def test_invalid_commands(self):
         payloads = (

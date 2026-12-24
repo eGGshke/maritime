@@ -53,10 +53,7 @@ def handle_control_request(request, *, on_command):
         return encode_response(INVALID)
 
     try:
-        payload = json.loads(
-            request.payload,
-            object_pairs_hook=unique_fields,
-        )
+        payload = json.loads(request.payload, object_pairs_hook=unique_fields)
     except (ValueError, TypeError, RecursionError):
         return encode_response(INVALID)
 
@@ -75,14 +72,12 @@ def handle_control_request(request, *, on_command):
     if not isinstance(action, str) or action not in ACTIONS:
         return encode_response(INVALID)
 
-    result = on_command(engine, action)
+    result = on_command(request.client_id, engine, action)
 
-    return encode_response(
-        result if result in RESULTS else UNKNOWN
-    )
+    return encode_response(result if result in RESULTS else UNKNOWN)
 
 
-def reject_unimplemented(engine, action):
+def reject_unimplemented(client_id, engine, action):
     return REJECTED
 
 
