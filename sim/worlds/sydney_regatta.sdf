@@ -263,21 +263,6 @@
         <!-- disable legacy features used to connect this plugin to GzScene3D -->
         <legacy>false</legacy>
       </plugin>
-
-      <plugin filename="WamvKeys" name="WAM-V WASD">
-        <gz-gui>
-          <title>WAM-V WASD</title>
-          <property key="state" type="string">floating</property>
-          <property key="resizable" type="bool">false</property>
-          <property key="showTitleBar" type="bool">false</property>
-          <property key="width" type="double">286</property>
-          <property key="height" type="double">44</property>
-          <property key="x" type="double">10</property>
-          <property key="y" type="double">110</property>
-          <property key="z" type="double">3</property>
-          <property key="cardBackground" type="string">#142431</property>
-        </gz-gui>
-      </plugin>
     </gui>
 
     <plugin

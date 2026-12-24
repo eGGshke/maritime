@@ -1,13 +1,20 @@
-#include "WamvControl.hh"
+#include "Motor.hh"
+#include "WamvDriveConstants.hh"
 
-#include <chrono>
+#include <array>
+#include <cstddef>
+#include <mutex>
+#include <optional>
+#include <string>
+
+#include <gz/common/Console.hh>
+#include <gz/msgs/boolean.pb.h>
 #include <gz/msgs/double.pb.h>
-#include <gz/msgs/int32.pb.h>
+#include <gz/msgs/empty.pb.h>
+#include <gz/msgs/stringmsg.pb.h>
 #include <gz/plugin/Register.hh>
 #include <gz/sim/System.hh>
 #include <gz/transport/Node.hh>
-#include <gz/common/Console.hh>
-#include <mutex>
 
 namespace maritime
 {
@@ -19,137 +26,130 @@ class WamvDrive final : public gz::sim::System, public gz::sim::ISystemPreUpdate
 public:
     WamvDrive()
     {
-        this->left  = this->node.Advertise<gz::msgs::Double>(kLeftThrustTopic);
-        this->right = this->node.Advertise<gz::msgs::Double>(kRightThrustTopic);
+        bool ok = true;
 
-        if (!this->left.Valid() || !this->right.Valid())
+        for (std::size_t i = 0; i < drive::kEngineCount; ++i)
+            ok = RegisterMotor(i) && ok;
+
         {
-            gzerr << "WamvDrive: cannot advertise thrust topics\n";
+            std::lock_guard lock(mutex);
+            ready = ok;
+        }
+
+        if (!ok)
+            gzerr << drive::kRegistrationFailed << std::endl;
+    }
+
+    void PublishMotor(std::size_t i)
+    {
+        std::optional<int> command;
+
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            command = motors[i].TakeCommand(Motor::Clock::now());
+        }
+
+        if (!command.has_value())
             return;
-        }
 
-        this->ready = this->node.Subscribe(kKeyboardTopic, &WamvDrive::OnKeys, this);
+        gz::msgs::Double msg;
+        msg.set_data(*command);
 
-        if (!this->ready)
+        const bool success = publishers[i].Publish(msg);
+
         {
-            gzerr << "WamvDrive: cannot subscribe to keyboard topic\n";
+            std::lock_guard<std::mutex> lock(mutex);
+
+            motors[i].Published(*command, success, Motor::Clock::now());
         }
+
+        if (!success)
+            gzerr << drive::kPublicationFailed << i << std::endl;
     }
 
     void PreUpdate(const gz::sim::UpdateInfo &info, gz::sim::EntityComponentManager &) override
     {
-        if (!this->ready)
-            return;
-
-        if (this->state == DriveState::StopPending)
         {
-            this->TryStop();
-            return;
-        }
+            std::lock_guard<std::mutex> lock(mutex);
 
-        Thrust command{};
-
-        {
-            std::lock_guard<std::mutex> lock(this->mutex);
-
-            if (!this->pending && this->state != DriveState::Active)
+            if (!ready)
                 return;
 
-            const bool expired = Clock::now() - this->received >= kCommandTimeout;
+            if (info.paused && !paused)
+            {
+                for (auto &motor : motors)
+                    motor.Stop();
+            }
 
-            if (!this->pending && !expired && !info.paused)
-                return;
-
-            command       = Mix(info.paused || expired ? 0 : this->keys);
-            this->pending = false;
+            paused = info.paused;
         }
 
-        const auto result = this->PublishThrust(command);
-
-        if (!result.BothOk())
-        {
-            this->state           = DriveState::StopPending;
-            this->nextStopAttempt = Clock::now();
-
-            gzerr << "WamvDrive: thrust publish failed (left=" << result.leftOk
-                  << ", right=" << result.rightOk << ")\n";
-
-            return;
-        }
-
-        this->state =
-            command.left != 0 || command.right != 0 ? DriveState::Active : DriveState::Idle;
+        for (std::size_t i = 0; i < motors.size(); ++i)
+            PublishMotor(i);
     }
 
 private:
-    [[nodiscard]] PublishResult PublishThrust(const Thrust &command)
+    const char *Control(std::size_t i, bool start)
     {
-        gz::msgs::Double msg;
+        std::lock_guard<std::mutex> lock(mutex);
 
-        msg.set_data(command.left);
-        const bool leftOk = this->left.Publish(msg);
+        if (!ready)
+            return drive::kRejected;
 
-        msg.set_data(command.right);
-        const bool rightOk = this->right.Publish(msg);
-
-        return {leftOk, rightOk};
-    }
-
-    void TryStop()
-    {
-        if (Clock::now() < this->nextStopAttempt)
-            return;
-
-        const auto result = this->PublishThrust(Thrust{});
-
-        if (!result.BothOk())
+        if (!start)
         {
-            this->nextStopAttempt = Clock::now() + kStopRetryInterval;
-            return;
+            motors[i].Stop();
+            return drive::kAccepted;
         }
 
-        {
-            std::lock_guard<std::mutex> lock(this->mutex);
+        if (paused)
+            return drive::kRejected;
 
-            this->keys    = 0;
-            this->pending = false;
-        }
-
-        this->state = DriveState::Idle;
-
-        gzmsg << "WamvDrive: zero-thrust publication recovered\n";
+        return motors[i].Start(Motor::Clock::now()) ? drive::kAccepted : drive::kBusy;
     }
 
-    void OnKeys(const gz::msgs::Int32 &msg)
+    void Heartbeat(std::size_t i)
     {
-        std::lock_guard<std::mutex> lock(this->mutex);
-        this->keys     = msg.data();
-        this->received = Clock::now();
-        this->pending  = true;
+        std::lock_guard<std::mutex> lock(mutex);
+
+        if (ready && !paused)
+            motors[i].Heartbeat(Motor::Clock::now());
     }
 
-    static constexpr char kLeftThrustTopic[] =
-        "/model/wamv/joint/left_engine_propeller_joint/cmd_thrust";
-    static constexpr char kRightThrustTopic[] =
-        "/model/wamv/joint/right_engine_propeller_joint/cmd_thrust";
-    static constexpr char kKeyboardTopic[] = "/model/wamv/keyboard";
+    bool RegisterMotor(std::size_t i)
+    {
+        const auto &topics = drive::kTopics[i];
 
-    static constexpr auto kCommandTimeout    = 300ms;
-    static constexpr auto kStopRetryInterval = 50ms;
+        publishers[i] = node.Advertise<gz::msgs::Double>(topics.thrust);
+
+        if (!publishers[i].Valid())
+            return false;
+
+        const bool serviceOk = node.Advertise<gz::msgs::Boolean, gz::msgs::StringMsg>(
+            topics.control,
+            [this, i](const gz::msgs::Boolean &request, gz::msgs::StringMsg &reply)
+            {
+                reply.set_data(Control(i, request.data()));
+                return true;
+            });
+
+        const bool heartbeatOk = node.Subscribe<gz::msgs::Empty>(
+            topics.heartbeat, [this, i](const gz::msgs::Empty &) { Heartbeat(i); });
+
+        return serviceOk && heartbeatOk;
+    }
 
     std::mutex mutex;
-    Clock::time_point received{};
-    Clock::time_point nextStopAttempt{};
 
-    int keys{0};
+    std::array<Motor, drive::kEngineCount> motors{Motor{drive::kEngineThrustN},
+                                                  Motor{drive::kEngineThrustN}};
 
-    bool pending{false};
+    std::array<gz::transport::Node::Publisher, drive::kEngineCount> publishers;
+
+    bool paused{true};
     bool ready{false};
 
-    gz::transport::Node::Publisher left, right;
     gz::transport::Node node;
-
-    DriveState state{DriveState::Idle};
 };
 } // namespace maritime
 

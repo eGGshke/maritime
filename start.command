@@ -24,13 +24,6 @@ if lsof -nP -iTCP:"$WAMV_PORT" -sTCP:LISTEN; then
     exit 1
 fi
 
-for lib in Waves PublisherPlugin Surface WaveVisual PropellerLoad WamvKeys WamvDrive; do
-    if [[ ! -f "build/lib$lib.dylib" ]]; then
-        ./build.command
-        break
-    fi
-done
-
 pids=()
 
 cleanup() {

@@ -1,5 +1,0 @@
-<RCC>
-  <qresource prefix="/WamvKeys">
-    <file>WamvKeys.qml</file>
-  </qresource>
-</RCC>
