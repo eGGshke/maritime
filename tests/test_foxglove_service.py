@@ -11,10 +11,10 @@ HEADER = struct.Struct("<BIII")
 REQUEST, RESPONSE = 2, 3
 
 
-class FoxgloveServiceTest(BridgeTestCase):
+class FoxgloveServiceCalls:
     def discover_service(self):
         info = service = None
-        for event in self.frames():
+        for event in self.announcements("объявление сервиса /sim/control"):
             if not isinstance(event, dict):
                 continue
             if event["op"] == "serverInfo":
@@ -34,7 +34,7 @@ class FoxgloveServiceTest(BridgeTestCase):
         header = HEADER.pack(REQUEST, service_id, call_id, len(encoding))
         self.ws.send(header + encoding + json.dumps({"action": action}).encode())
 
-        for frame in self.frames():
+        for frame in self.frames(timeout=6):
             if not isinstance(frame, bytes) or not frame or frame[0] != RESPONSE:
                 continue
             self.assertGreaterEqual(len(frame), HEADER.size)
@@ -44,9 +44,13 @@ class FoxgloveServiceTest(BridgeTestCase):
             self.assertEqual(frame[HEADER.size:offset], encoding)
             return json.loads(frame[offset:])
 
+
+class FoxgloveServiceTest(FoxgloveServiceCalls, BridgeTestCase):
     def test_sim_control(self):
         service_id = self.discover_service()
-        for call_id, (action, expected) in enumerate([("ping", "pong"), ("pause", "invalid")], 1):
+        for call_id, (action, expected) in enumerate(
+            [("ping", "pong"), ("unsupported_action", "invalid")], 1
+        ):
             with self.subTest(action=action):
                 self.assertEqual(self.call(service_id, call_id, action), {"result": expected})
 

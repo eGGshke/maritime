@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROTOCOL = "foxglove.sdk.v1"
 
 
-def stop_bridge(child):
+def stop_process(child):
     child.terminate()
     try:
         child.wait(timeout=5)
@@ -28,15 +28,17 @@ def stop_bridge(child):
 
 class BridgeTestCase(unittest.TestCase):
     def setUp(self):
+        self._announcements = []
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
 
         self.partition = "foxglove_test_" + uuid.uuid4().hex
-        env = dict(os.environ, WAMV_PORT=str(port), GZ_IP="127.0.0.1",
-                   GZ_PARTITION=self.partition)
-        child = subprocess.Popen([sys.executable, "-B", "bridge.py"], cwd=ROOT, env=env)
-        self.addCleanup(stop_bridge, child)
+        self.bridge_env = dict(os.environ, WAMV_PORT=str(port), GZ_IP="127.0.0.1",
+                               GZ_PARTITION=self.partition)
+        child = subprocess.Popen([sys.executable, "-B", "bridge.py"], cwd=ROOT,
+                                 env=self.bridge_env)
+        self.addCleanup(stop_process, child)
 
         deadline = time.monotonic() + 8
         while time.monotonic() < deadline:
@@ -54,6 +56,10 @@ class BridgeTestCase(unittest.TestCase):
             self.fail(f"bridge.py не открыл порт {port} за 8 с")
         self.assertEqual(self.ws.subprotocol, PROTOCOL)
 
+    def announcements(self, expected, timeout=4):
+        yield from self._announcements
+        yield from self.frames(expected, timeout=timeout)
+
     def frames(self, expected="ответ сервиса", timeout=4):
         """Один срок ожидания, даже если приходят посторонние сообщения."""
         deadline = time.monotonic() + timeout
@@ -66,5 +72,7 @@ class BridgeTestCase(unittest.TestCase):
                 frame = json.loads(frame)
                 if frame["op"] == "serviceCallFailure":
                     self.fail(f"Ошибка вызова сервиса {frame}")
+                if frame["op"] in {"serverInfo", "advertise", "advertiseServices"}:
+                    self._announcements.append(frame)
             yield frame
         self.fail(f"За {timeout} с не получено ожидаемое сообщение ({expected})")

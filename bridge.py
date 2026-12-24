@@ -1,8 +1,10 @@
 import os
-import signal
+import time
+from functools import partial
 
 from gz.msgs10.battery_state_pb2 import BatteryState
 from gz.msgs10.pose_v_pb2 import Pose_V
+from gz.msgs10.world_stats_pb2 import WorldStatistics
 from gz.transport13 import Node
 
 import foxglove
@@ -16,11 +18,15 @@ from bridge import (
     SERVER_HOST,
     SERVER_NAME,
     SUBSCRIPTION_ERROR,
+    WORLD_STATS_TOPIC,
 )
+from bridge.simulation import SIM_STATE_TOPIC, STATE_PUBLISH_INTERVAL_S, STATE_SCHEMA
 from bridge.simulation.control_service import (
     create_control_service,
     handle_control_request,
 )
+from bridge.simulation.state import SimulationState
+from bridge.simulation.stats import on_stats
 from bridge.telemetry.battery import on_battery
 from bridge.telemetry.pose import on_pose
 
@@ -35,17 +41,22 @@ if __name__ == MAIN_MODULE:
         services=[create_control_service(handle_control_request)]
     )
 
-    node = Node()
-
-    if node.subscribe(Pose_V, POSE_TOPIC, on_pose) is False:
-        raise RuntimeError(SUBSCRIPTION_ERROR.format(topic=POSE_TOPIC))
-
-    if node.subscribe(BatteryState, BATTERY_TOPIC, on_battery) is False:
-        raise RuntimeError(SUBSCRIPTION_ERROR.format(topic=BATTERY_TOPIC))
-
     try:
+        state = SimulationState()
+        state_channel = foxglove.Channel(SIM_STATE_TOPIC, schema=STATE_SCHEMA)
+        node = Node()
+
+        for message_type, topic, callback in (
+            (Pose_V, POSE_TOPIC, on_pose),
+            (BatteryState, BATTERY_TOPIC, on_battery),
+            (WorldStatistics, WORLD_STATS_TOPIC, partial(on_stats, state=state)),
+        ):
+            if not node.subscribe(message_type, topic, callback):
+                raise RuntimeError(SUBSCRIPTION_ERROR.format(topic=topic))
+
         while True:
-            signal.pause()
+            state_channel.log(state.snapshot())
+            time.sleep(STATE_PUBLISH_INTERVAL_S)
     except KeyboardInterrupt:
         pass
     finally:

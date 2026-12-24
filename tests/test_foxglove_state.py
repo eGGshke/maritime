@@ -17,25 +17,28 @@ SUB_ID = 7
 DATA = struct.Struct("<BIQ")  # Операция, номер подписки, метка времени Foxglove.
 
 
-class FoxgloveStateTest(BridgeTestCase):
-    def setUp(self):
-        super().setUp()
-        for event in self.frames("объявление /sim/state до первой статистики", timeout=2):
+class FoxgloveStateStream:
+    def subscribe_state(self):
+        for event in self.announcements("объявление /sim/state до первой статистики", timeout=2):
             if not isinstance(event, dict) or event["op"] != "advertise":
                 continue
             for channel in event["channels"]:
                 if channel["topic"] == STATE:
                     self.assertEqual(channel["encoding"], "json")
+                    self.assertEqual(channel["schemaEncoding"], "jsonschema")
+                    schema = json.loads(channel["schema"])
+                    self.assertEqual(schema["properties"]["sim_s"]["type"], "number")
+                    self.assertEqual(schema["properties"]["fresh"]["type"], "boolean")
                     self.ws.send(json.dumps({
                         "op": "subscribe",
                         "subscriptions": [{"id": SUB_ID, "channelId": channel["id"]}],
                     }))
                     return
 
-    def state(self, expected, matches=lambda row: True):
+    def state(self, expected, matches=lambda row: True, *, timeout=3):
         last = None
         try:
-            for frame in self.frames(expected, timeout=3):
+            for frame in self.frames(expected, timeout=timeout):
                 if not isinstance(frame, bytes) or frame[:1] != b"\x01":
                     continue
                 self.assertGreaterEqual(len(frame), DATA.size)
@@ -75,6 +78,12 @@ class FoxgloveStateTest(BridgeTestCase):
         self.assertGreaterEqual(row["age_ms"], 0)
         self.assertLessEqual(row["age_ms"], 1000)
         return row
+
+
+class FoxgloveStateTest(FoxgloveStateStream, BridgeTestCase):
+    def setUp(self):
+        super().setUp()
+        self.subscribe_state()
 
     def test_waiting_without_gazebo(self):
         for _ in range(2):
