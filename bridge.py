@@ -82,7 +82,10 @@ if __name__ == MAIN_MODULE:
 
     finally:
         try:
-            if server is not None:
-                server.stop()
+            try:
+                if server is not None:
+                    server.stop()
+            finally:
+                controller.close()
         finally:
-            controller.close()
+            transport.close()
