@@ -343,11 +343,12 @@ class EngineIntegrationTest(EngineStand):
         first_call = self.send_command(self.client, LEFT, True)
         second_call = self.send_command(second, LEFT, True)
         replies = (self.client.wait_reply(first_call), second.wait_reply(second_call))
-        self.assertCountEqual(replies, ({RESULT: ACCEPTED}, {RESULT: BUSY}))
+        self.assertIn({RESULT: ACCEPTED}, replies)
+        self.assertTrue(all(reply in ({RESULT: ACCEPTED}, {RESULT: BUSY}) for reply in replies))
         self.expect(LEFT_ONLY, before)
         self.hold(LEFT_ONLY)
 
-        # Явная остановка разрешена независимо от того, кто выиграл конфликт.
+        # Явная остановка не зависит от того, кто запустил двигатель.
         self.transition(LEFT, False, IDLE)
 
     def test_invalid_requests(self):
@@ -362,47 +363,37 @@ class EngineIntegrationTest(EngineStand):
                 self.hold(LEFT_ONLY)
         self.transition(LEFT, False, IDLE)
 
-    def test_client_ownership(self):
+    def test_commands_independent_of_client_connection(self):
         self.reset_engines()
-        owner = self.client
-        second = self.open_client(*ENGINE_TOPICS)
+        first = self.open_client()
+        second = self.open_client()
 
-        self.transition(LEFT, True, LEFT_ONLY)
-        self.command(RIGHT, True, client=second, result=REJECTED)
-        self.hold(LEFT_ONLY, owner)
+        before = self.versions()
+        self.command(LEFT, True, client=first)
+        self.expect(LEFT_ONLY, before)
 
-        second.subscribe(SIM_TOPIC)
-        second.wait_until(lambda: self.world_ready(second), WORLD_READY)
-        self.expect(LEFT_ONLY, self.versions(second), second)
+        first.subscribe(SIM_TOPIC)
+        first.wait_until(lambda: self.world_ready(first), WORLD_READY)
+        first.unsubscribe(SIM_TOPIC)
+        self.hold(LEFT_ONLY)
 
-        before = self.versions(second)
+        before = self.versions()
         self.command(RIGHT, True, client=second)
-        self.expect(BOTH, before, second)
+        self.expect(BOTH, before)
 
-        # Второй клиент сохраняет подписку и управление правым двигателем.
-        before = self.versions(second)
-        owner.unsubscribe(SIM_TOPIC)
-        self.expect(RIGHT_ONLY, before, second)
-        owner.subscribe(SIM_TOPIC)
-        owner.wait_until(lambda: self.world_ready(owner), WORLD_READY)
-        self.hold(RIGHT_ONLY, second)
+        # Отключение отправителей не прерывает работу моста и двигателей.
+        first.ws.close()
+        self.hold(BOTH)
+        second.ws.close()
+        self.hold(BOTH)
 
-        before = self.versions(second)
-        self.command(LEFT, True, client=owner)
-        self.expect(BOTH, before, second)
-
-        before = self.versions(second)
-        owner.ws.close()
-        self.expect(RIGHT_ONLY, before, second)
-
-        # Новое соединение не наследует команду предыдущего владельца.
-        reconnected = self.open_client(SIM_TOPIC)
-        reconnected.wait_until(lambda: self.world_ready(reconnected), WORLD_READY)
-        self.hold(RIGHT_ONLY, second)
-
-        before = self.versions(second)
-        self.command(RIGHT, False, client=second)
-        self.expect(IDLE, before, second)
+        reconnected = self.open_client()
+        before = self.versions()
+        self.command(LEFT, False, client=reconnected)
+        self.expect(RIGHT_ONLY, before)
+        before = self.versions()
+        self.command(RIGHT, False, client=reconnected)
+        self.expect(IDLE, before)
 
 
 if __name__ == MAIN_MODULE:

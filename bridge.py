@@ -18,11 +18,10 @@ from bridge import (
     SERVER_HOST,
     SERVER_NAME,
     SUBSCRIPTION_ERROR,
-    WORLD_STATS_TOPIC,
+    WORLD_STATS_TOPIC
 )
 from bridge.engine.control_service import create_engine_control_service
 from bridge.engine.controller import EngineController
-from bridge.engine.listener import EngineListener
 from bridge.engine.transport import EngineTransport
 from bridge.simulation import SIM_STATE_TOPIC, STATE_PUBLISH_INTERVAL_S, STATE_SCHEMA
 from bridge.simulation.control_service import create_control_service, handle_control_request
@@ -37,7 +36,6 @@ if __name__ == MAIN_MODULE:
     state = SimulationState()
     transport = EngineTransport(node)
     controller = EngineController(transport, state)
-    listener = EngineListener(controller)
     server = None
 
     try:
@@ -61,7 +59,6 @@ if __name__ == MAIN_MODULE:
             port=int(os.environ.get(PORT_ENV, DEFAULT_PORT)),
             capabilities=[foxglove.Capability.Services],
             supported_encodings=[JSON_ENCODING],
-            server_listener=listener,
             services=[
                 create_control_service(handle_control_request),
                 create_engine_control_service(controller.command),

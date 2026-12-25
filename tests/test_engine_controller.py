@@ -29,7 +29,6 @@ class EngineControllerTest(unittest.TestCase):
         self.world = Mock()
         self.world.snapshot.return_value = {FRESH: True, PAUSED: False}
         self.controller = EngineController(self.transport, self.world)
-        self.controller.subscribe(CLIENT)
 
     def test_service_calls_real_controller(self):
         request = SimpleNamespace(client_id=CLIENT, encoding=JSON_ENCODING, payload=START_PAYLOAD)
@@ -37,11 +36,13 @@ class EngineControllerTest(unittest.TestCase):
         self.assertEqual(json.loads(response), {RESULT: ACCEPTED})
         self.transport.start.assert_called_once_with(LEFT)
 
-    def test_unsubscribe_revokes_only_owned_engine(self):
-        self.controller.subscribe(OTHER_CLIENT)
+    def test_independent_commands_without_subscription(self):
         self.assertEqual(self.controller.command(CLIENT, LEFT, START), ACCEPTED)
         self.assertEqual(self.controller.command(OTHER_CLIENT, RIGHT, START), ACCEPTED)
-        self.controller.unsubscribe(CLIENT)
+        self.assertEqual(self.controller.command(OTHER_CLIENT, LEFT, START), ACCEPTED)
+        self.assertEqual(self.transport.start.call_count, 2)
+
+        self.assertEqual(self.controller.command(OTHER_CLIENT, LEFT, STOP), ACCEPTED)
 
         self.assertFalse(self.controller.requested_state(LEFT)[0])
         self.assertTrue(self.controller.requested_state(RIGHT)[0])
@@ -61,7 +62,7 @@ class EngineControllerTest(unittest.TestCase):
         self.assertEqual(self.controller.requested_state(LEFT), (True, started))
 
         with patch.object(controller_module, MONOTONIC_NS, return_value=started + SECOND_NS):
-            self.assertEqual(self.controller.command(CLIENT, LEFT, START), ACCEPTED)
+            self.assertEqual(self.controller.command(OTHER_CLIENT, LEFT, START), ACCEPTED)
         self.assertEqual(self.controller.requested_state(LEFT), (True, started))
         self.transport.start.assert_called_once_with(LEFT)
 
@@ -72,6 +73,5 @@ class EngineControllerTest(unittest.TestCase):
 
     def test_close_releases_resources(self):
         self.controller.close()
-        self.controller.subscribe(CLIENT)
         self.assertEqual(self.controller.command(CLIENT, LEFT, START), REJECTED)
         self.transport.start.assert_not_called()
