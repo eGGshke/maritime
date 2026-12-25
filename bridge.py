@@ -1,6 +1,7 @@
 import os
 import time
 from functools import partial
+from uuid import uuid4
 
 from gz.msgs10.battery_state_pb2 import BatteryState
 from gz.msgs10.pose_v_pb2 import Pose_V
@@ -20,9 +21,14 @@ from bridge import (
     SUBSCRIPTION_ERROR,
     WORLD_STATS_TOPIC
 )
+from bridge.config.environment import load_environment_limits
 from bridge.engine.control_service import create_engine_control_service
 from bridge.engine.controller import EngineController
 from bridge.engine.transport import EngineTransport
+from bridge.environment.control_service import create_environment_control_service
+from bridge.environment.controller import EnvironmentController
+from bridge.environment.state import EnvironmentState
+from bridge.environment.telemetry import EnvironmentTelemetry
 from bridge.simulation import SIM_STATE_TOPIC, STATE_PUBLISH_INTERVAL_S, STATE_SCHEMA
 from bridge.simulation.control_service import create_control_service, handle_control_request
 from bridge.simulation.state import SimulationState
@@ -34,15 +40,21 @@ from bridge.telemetry.pose import on_pose
 if __name__ == MAIN_MODULE:
     node = Node()
     state = SimulationState()
+    environment_limits = load_environment_limits()
+    session_id = str(uuid4())
+    environment_state = EnvironmentState(session_id)
+    environment_controller = EnvironmentController(session_id, state, environment_state, adapters={})
     transport = EngineTransport(node)
     controller = EngineController(transport, state)
     server = None
+    environment_telemetry = None
 
     try:
         engine_telemetry = EngineTelemetry(controller)
         engine_telemetry.subscribe(node)
 
         state_channel = foxglove.Channel(SIM_STATE_TOPIC, schema=STATE_SCHEMA)
+        environment_telemetry = EnvironmentTelemetry(environment_controller)
         for message_type, topic, callback in (
                 (Pose_V, POSE_TOPIC, on_pose),
                 (BatteryState, BATTERY_TOPIC, on_battery),
@@ -62,6 +74,9 @@ if __name__ == MAIN_MODULE:
             services=[
                 create_control_service(handle_control_request),
                 create_engine_control_service(controller.command),
+                create_environment_control_service(
+                    environment_controller.command, limits=environment_limits
+                ),
             ],
         )
 
@@ -70,6 +85,9 @@ if __name__ == MAIN_MODULE:
 
             state_channel.log(state.snapshot())
             engine_telemetry.publish()
+
+            environment_controller.tick()
+            environment_telemetry.publish()
 
             elapsed = time.monotonic() - started
             time.sleep(max(0, STATE_PUBLISH_INTERVAL_S - elapsed))
@@ -85,4 +103,10 @@ if __name__ == MAIN_MODULE:
             finally:
                 controller.close()
         finally:
-            transport.close()
+            try:
+                environment_controller.close()
+
+                if environment_telemetry is not None:
+                    environment_telemetry.publish_events()
+            finally:
+                transport.close()

@@ -1,0 +1,32 @@
+from pathlib import Path
+
+from bridge.environment import CURRENT, LIGHT, WAVES, WIND
+
+ENVIRONMENT_CONFIG_PATH = Path(__file__).with_name("environment.toml")
+READ_BINARY_MODE = "rb"
+
+MAX_MPS_KEY = "max_mps"
+
+MIN_HEIGHT_KEY = "min_height_m"
+MAX_HEIGHT_KEY = "max_height_m"
+MIN_PERIOD_KEY = "min_period_s"
+MAX_PERIOD_KEY = "max_period_s"
+
+MIN_DIFFUSE_KEY = "min_diffuse_scale"
+MAX_DIFFUSE_KEY = "max_diffuse_scale"
+
+DIFFUSE_SCALE_MIN = 0.0
+DIFFUSE_SCALE_MAX = 1.0
+
+ENVIRONMENT_CONFIG_FIELDS = {
+    WIND: {MAX_MPS_KEY},
+    CURRENT: {MAX_MPS_KEY},
+    WAVES: {MIN_HEIGHT_KEY, MAX_HEIGHT_KEY, MIN_PERIOD_KEY, MAX_PERIOD_KEY},
+    LIGHT: {MIN_DIFFUSE_KEY, MAX_DIFFUSE_KEY},
+}
+
+CONFIG_SECTIONS_ERROR = "Invalid environment configuration sections"
+CONFIG_FIELDS_ERROR = "Invalid configuration fields: {}"
+CONFIG_VALUE_ERROR = "Invalid configuration value: {}"
+CONFIG_RANGE_ERROR = "Invalid configuration range: {}"
+

@@ -1,3 +1,6 @@
+from bridge import NS_PER_SECOND, SIM_TIME_FIELD, STATUS_FIELD
+from bridge.simulation import AGE_FIELD, FRESH_FIELD
+
 SERVICE_NAME = "/sim/environment/control"
 SERVICE_TYPE = "EnvironmentControl"
 REQUEST_TYPE = "EnvironmentRequest"
@@ -47,77 +50,23 @@ PERIOD_FIELD = "period_s"
 DIRECTION_FIELD = "direction_deg"
 DIFFUSE_FIELD = "diffuse_scale"
 
-WIND_MAX_MPS = 40.0
-CURRENT_MAX_MPS = 5.0
-
-HEIGHT_MIN_M = 0.0
-HEIGHT_MAX_M = 5.0
-
-PERIOD_MIN_S = 2.0
-PERIOD_MAX_S = 20.0
-
 DIRECTION_MIN_DEG = 0.0
 DIRECTION_MAX_DEG = 360.0
 
-DIFFUSE_MIN = 0.0
-DIFFUSE_MAX = 1.0
-
 VECTOR_FIELDS = (EAST_FIELD, NORTH_FIELD)
+VECTOR_TARGETS = (WIND, CURRENT)
 
-VECTOR_LIMITS = {
-    WIND: WIND_MAX_MPS,
-    CURRENT: CURRENT_MAX_MPS,
-}
+TYPE_KEY = "type"
+PROPERTIES_KEY = "properties"
+REQUIRED_KEY = "required"
+CONST_KEY = "const"
+EXTRA_FIELDS_KEY = "additionalProperties"
+ONE_OF_KEY = "oneOf"
 
-VALUE_PROPERTIES = {
-    **{
-        target: {
-            field: {
-                "type": "number",
-                "minimum": -limit,
-                "maximum": limit,
-            }
-            for field in VECTOR_FIELDS
-        }
-        for target, limit in VECTOR_LIMITS.items()
-    },
-    WAVES: {
-        HEIGHT_FIELD: {
-            "type": "number",
-            "minimum": HEIGHT_MIN_M,
-            "maximum": HEIGHT_MAX_M,
-        },
-        PERIOD_FIELD: {
-            "type": "number",
-            "minimum": PERIOD_MIN_S,
-            "maximum": PERIOD_MAX_S,
-        },
-        DIRECTION_FIELD: {
-            "type": "number",
-            "minimum": DIRECTION_MIN_DEG,
-            "exclusiveMaximum": DIRECTION_MAX_DEG,
-        },
-    },
-    LIGHT: {
-        DIFFUSE_FIELD: {
-            "type": "number",
-            "minimum": DIFFUSE_MIN,
-            "maximum": DIFFUSE_MAX,
-        },
-    },
-}
+NUMBER_TYPE = "number"
+OBJECT_TYPE = "object"
 
-VALUE_SCHEMAS = {
-    target: {
-        "type": "object",
-        "properties": properties,
-        "required": tuple(properties),
-        "additionalProperties": False,
-    }
-    for target, properties in VALUE_PROPERTIES.items()
-}
-
-REQUEST_SCHEMA = {
+REQUEST_SCHEMA_BASE = {
     "type": "object",
     "properties": {
         TARGET_FIELD: {"type": "string", "enum": TARGETS},
@@ -126,26 +75,15 @@ REQUEST_SCHEMA = {
     },
     "required": [TARGET_FIELD, ACTION_FIELD],
     "additionalProperties": False,
-    "oneOf": [
-        {
-            "properties": {
-                ACTION_FIELD: {"const": RESET},
-            },
-            "not": {"required": [VALUES_FIELD]},
-        },
-        *[
-            {
-                "properties": {
-                    TARGET_FIELD: {"const": target},
-                    ACTION_FIELD: {"const": SET},
-                    VALUES_FIELD: schema,
-                },
-                "required": [VALUES_FIELD],
-            }
-            for target, schema in VALUE_SCHEMAS.items()
-        ],
-    ],
 }
+
+RESET_SCHEMA = {
+    "properties": {
+        ACTION_FIELD: {"const": RESET},
+    },
+    "not": {"required": [VALUES_FIELD]},
+}
+
 
 RESPONSE_SCHEMA = {
     "type": "object",
@@ -160,4 +98,248 @@ RESPONSE_SCHEMA = {
         REASON_FIELD,
     ],
     "additionalProperties": False,
+}
+
+MINIMUM_KEY = "minimum"
+MAXIMUM_KEY = "maximum"
+EXCLUSIVE_MAXIMUM_KEY = "exclusiveMaximum"
+
+INVALID_ENCODING = "invalid_encoding"
+INVALID_JSON = "invalid_json"
+INVALID_FIELDS = "invalid_fields"
+INVALID_TARGET = "invalid_target"
+INVALID_ACTION = "invalid_action"
+INVALID_VALUES = "invalid_values"
+NOT_IMPLEMENTED = "not_implemented"
+
+RESET_FIELDS = frozenset((TARGET_FIELD, ACTION_FIELD))
+SET_FIELDS = frozenset((TARGET_FIELD, ACTION_FIELD, VALUES_FIELD))
+
+def number_range(minimum, maximum, *, exclusive=False):
+    maximum_key = EXCLUSIVE_MAXIMUM_KEY if exclusive else MAXIMUM_KEY
+
+    return {
+        TYPE_KEY: NUMBER_TYPE,
+        MINIMUM_KEY: minimum,
+        maximum_key: maximum,
+    }
+
+
+def build_value_properties(limits):
+    return {
+        WIND: {
+            field: number_range(-limits.wind_max_mps, limits.wind_max_mps)
+            for field in VECTOR_FIELDS
+        },
+        CURRENT: {
+            field: number_range(-limits.current_max_mps, limits.current_max_mps)
+            for field in VECTOR_FIELDS
+        },
+        WAVES: {
+            HEIGHT_FIELD: number_range(limits.height_min_m, limits.height_max_m),
+            PERIOD_FIELD: number_range(limits.period_min_s, limits.period_max_s),
+            DIRECTION_FIELD: number_range(
+                DIRECTION_MIN_DEG, DIRECTION_MAX_DEG, exclusive=True
+            ),
+        },
+        LIGHT: {
+            DIFFUSE_FIELD: number_range(limits.diffuse_min, limits.diffuse_max),
+        },
+    }
+
+def build_request_schema(value_properties):
+    return {
+        **REQUEST_SCHEMA_BASE,
+        ONE_OF_KEY: [
+            RESET_SCHEMA,
+            *[
+                {
+                    PROPERTIES_KEY: {
+                        TARGET_FIELD: {CONST_KEY: target},
+                        ACTION_FIELD: {CONST_KEY: SET},
+                        VALUES_FIELD: {
+                            TYPE_KEY: OBJECT_TYPE,
+                            PROPERTIES_KEY: properties,
+                            REQUIRED_KEY: tuple(properties),
+                            EXTRA_FIELDS_KEY: False,
+                        },
+                    },
+                    REQUIRED_KEY: [VALUES_FIELD],
+                }
+                for target, properties in value_properties.items()
+            ],
+        ],
+    }
+
+SESSION_ID_FIELD = "session_id"
+FACTORS_FIELD = "factors"
+BASELINE_FIELD = "baseline"
+REQUESTED_FIELD = "requested"
+OBSERVED_FIELD = "observed"
+SOURCE_FIELD = "source"
+OBSERVATION_REASON_FIELD = "observation_reason"
+
+IDLE = "idle"
+PENDING = "pending"
+CONFIRMED = "confirmed"
+UNVERIFIED = "unverified"
+FAILED = "failed"
+UNKNOWN = "unknown"
+
+TERMINAL_STATUSES = (CONFIRMED, UNVERIFIED, FAILED, UNKNOWN)
+
+PRIMARY = "primary"
+PHYSICS = "physics"
+VISUAL = "visual"
+
+NOT_OBSERVED = "not_observed"
+OBSERVATION_INCOMPLETE = "observation_incomplete"
+INVALID_STATUS = "invalid_status"
+INVALID_CHANNEL = "invalid_channel"
+
+TARGET_FIELDS = {
+    WIND: VECTOR_FIELDS,
+    CURRENT: VECTOR_FIELDS,
+    WAVES: (HEIGHT_FIELD, PERIOD_FIELD, DIRECTION_FIELD),
+    LIGHT: (DIFFUSE_FIELD,),
+}
+
+OBSERVATION_CHANNELS = {
+    WIND: (PRIMARY,),
+    CURRENT: (PRIMARY,),
+    WAVES: (PHYSICS, VISUAL),
+    LIGHT: (PRIMARY,),
+}
+
+
+OPERATION_TIMEOUT_NS = 3 * NS_PER_SECOND
+
+CLIENT_ID_FIELD = "client_id"
+RECEIVED_MS_FIELD = "received_ms"
+LATENCY_MS_FIELD = "latency_ms"
+
+WORLD_STALE = "world_stale"
+WORLD_PAUSED = "world_paused"
+OPERATION_BUSY = "operation_busy"
+OPERATION_TIMEOUT = "operation_timeout"
+BASELINE_UNKNOWN = "baseline_unknown"
+NO_ADAPTER = "no_adapter"
+ADAPTER_ERROR = "adapter_error"
+CANCEL_FAILED = "cancel_failed"
+CONTROLLER_CLOSED = "controller_closed"
+MISSING_CONFIRMATION = "missing_confirmation"
+
+ADAPTER_ERROR_LOG = "Environment adapter failed: %s, operation=%s"
+ADAPTER_CLOSE_ERROR = "Environment adapter close failed: %s"
+
+STATE_PUBLISH_RATE_HZ = 5
+STATE_PUBLISH_INTERVAL_NS = NS_PER_SECOND // STATE_PUBLISH_RATE_HZ
+
+STATE_STATUSES = (IDLE, PENDING, *TERMINAL_STATUSES)
+EVENT_RESULTS = (*RESULTS, *TERMINAL_STATUSES)
+
+FACTOR_VALUE_SCHEMAS = {
+    target: {
+        "type": ["object", "null"],
+        "properties": {
+            name: {"type": "number"} for name in fields
+        },
+        "required": fields,
+        "additionalProperties": False,
+    }
+    for target, fields in TARGET_FIELDS.items()
+}
+
+FACTOR_OBSERVED_SCHEMAS = {
+    target: {
+        "type": ["object", "null"],
+        "properties": {
+            name: {"type": ["number", "null"]} for name in fields
+        },
+        "required": fields,
+        "additionalProperties": False,
+    }
+    for target, fields in TARGET_FIELDS.items()
+}
+
+OBSERVATION_PROPERTIES = {
+    target: {
+        OBSERVED_FIELD: FACTOR_OBSERVED_SCHEMAS[target],
+        SOURCE_FIELD: {"type": ["string", "null"]},
+        AGE_FIELD: {"type": ["integer", "null"], "minimum": 0},
+        OBSERVATION_REASON_FIELD: {"type": ["string", "null"]},
+    }
+    for target in TARGETS
+}
+
+WAVE_OBSERVATION_PROPERTIES = {
+    name: {
+        "type": "object",
+        "properties": {
+            channel: schema
+            for channel in OBSERVATION_CHANNELS[WAVES]
+        },
+        "required": OBSERVATION_CHANNELS[WAVES],
+        "additionalProperties": False,
+    }
+    for name, schema in OBSERVATION_PROPERTIES[WAVES].items()
+}
+
+FACTOR_STATE_SCHEMAS = {
+    target: {
+        "type": "object",
+        "properties": {
+            BASELINE_FIELD: FACTOR_VALUE_SCHEMAS[target],
+            REQUESTED_FIELD: FACTOR_VALUE_SCHEMAS[target],
+            OPERATION_ID_FIELD: {"type": ["string", "null"]},
+            STATUS_FIELD: {"type": "string", "enum": STATE_STATUSES},
+            REASON_FIELD: {"type": ["string", "null"]},
+            **(
+                WAVE_OBSERVATION_PROPERTIES
+                if target == WAVES else OBSERVATION_PROPERTIES[target]
+            ),
+        },
+    }
+    for target in TARGETS
+}
+
+STATE_SCHEMA = {
+    "title": "EnvironmentState",
+    "type": "object",
+    "properties": {
+        SESSION_ID_FIELD: {"type": "string"},
+        SIM_TIME_FIELD: {"type": ["number", "null"]},
+        FRESH_FIELD: {"type": "boolean"},
+        FACTORS_FIELD: {
+            "type": "object",
+            "properties": FACTOR_STATE_SCHEMAS,
+            "required": TARGETS,
+        },
+    },
+}
+
+EVENTS_SCHEMA = {
+    "title": "EnvironmentEvent",
+    "type": "object",
+    "properties": {
+        SESSION_ID_FIELD: {"type": "string"},
+        OPERATION_ID_FIELD: {"type": ["string", "null"]},
+        CLIENT_ID_FIELD: {"type": "integer"},
+        TARGET_FIELD: {"type": "string", "enum": TARGETS},
+        ACTION_FIELD: {"type": "string", "enum": ACTIONS},
+        VALUES_FIELD: {
+            "type": ["object", "null"],
+            "properties": {
+                name: {"type": "number"}
+                for fields in TARGET_FIELDS.values()
+                for name in fields
+            },
+            "additionalProperties": False,
+        },
+        RESULT_FIELD: {"type": "string", "enum": EVENT_RESULTS},
+        REASON_FIELD: {"type": ["string", "null"]},
+        SIM_TIME_FIELD: {"type": ["number", "null"]},
+        RECEIVED_MS_FIELD: {"type": "integer"},
+        LATENCY_MS_FIELD: {"type": "integer"},
+    },
 }
