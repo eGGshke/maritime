@@ -30,3 +30,8 @@ CONFIG_FIELDS_ERROR = "Invalid configuration fields: {}"
 CONFIG_VALUE_ERROR = "Invalid configuration value: {}"
 CONFIG_RANGE_ERROR = "Invalid configuration range: {}"
 
+WORLD_ENV = "WORLD"
+WORLD_CONFIG_PATH = Path(__file__).resolve().parents[2] / "sim/worlds/sydney_regatta.sdf"
+
+WIND_VECTOR_PATH = "world/wind/linear_velocity"
+WIND_BASELINE_ERROR = "Invalid wind baseline in world configuration"

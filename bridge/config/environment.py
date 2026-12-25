@@ -2,6 +2,10 @@ import math
 import tomllib
 from dataclasses import dataclass, fields
 from pathlib import Path
+from xml.etree.ElementTree import parse
+
+from bridge.environment import EAST_FIELD, NORTH_FIELD, WIND_VERTICAL_MPS
+from bridge.config import WIND_VECTOR_PATH, WIND_BASELINE_ERROR, WORLD_CONFIG_PATH
 
 from bridge.environment import CURRENT, LIGHT, WAVES, WIND
 from bridge.config import (
@@ -78,3 +82,25 @@ def load_environment_limits(path=ENVIRONMENT_CONFIG_PATH):
         diffuse_min=config[LIGHT][MIN_DIFFUSE_KEY],
         diffuse_max=config[LIGHT][MAX_DIFFUSE_KEY],
     )
+
+def load_wind_baseline(path=WORLD_CONFIG_PATH):
+    raw = parse(path).findtext(WIND_VECTOR_PATH)
+
+    if not raw:
+        raise ValueError(WIND_BASELINE_ERROR)
+
+    try:
+        east, north, vertical = map(float, raw.split())
+    except ValueError as exc:
+        raise ValueError(WIND_BASELINE_ERROR) from exc
+
+    if not all(finite_number(value) for value in (east, north, vertical)):
+        raise ValueError(WIND_BASELINE_ERROR)
+
+    if vertical != WIND_VERTICAL_MPS:
+        raise ValueError(WIND_BASELINE_ERROR)
+
+    return {
+        EAST_FIELD: east,
+        NORTH_FIELD: north,
+    }

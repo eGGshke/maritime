@@ -224,13 +224,10 @@ OPERATION_BUSY = "operation_busy"
 OPERATION_TIMEOUT = "operation_timeout"
 BASELINE_UNKNOWN = "baseline_unknown"
 NO_ADAPTER = "no_adapter"
-ADAPTER_ERROR = "adapter_error"
 CANCEL_FAILED = "cancel_failed"
 CONTROLLER_CLOSED = "controller_closed"
 MISSING_CONFIRMATION = "missing_confirmation"
 
-ADAPTER_ERROR_LOG = "Environment adapter failed: %s, operation=%s"
-ADAPTER_CLOSE_ERROR = "Environment adapter close failed: %s"
 
 STATE_PUBLISH_RATE_HZ = 5
 STATE_PUBLISH_INTERVAL_NS = NS_PER_SECOND // STATE_PUBLISH_RATE_HZ
@@ -343,3 +340,15 @@ EVENTS_SCHEMA = {
         LATENCY_MS_FIELD: {"type": "integer"},
     },
 }
+
+WIND_CONTROL_TOPIC = "/world/sydney_regatta/wind"
+WIND_VERTICAL_MPS = 0.0
+WIND_NO_SUBSCRIBERS = "wind_no_subscribers"
+WIND_PUBLISH_FAILED = "wind_publish_failed"
+WIND_READBACK_UNAVAILABLE = "wind_readback_unavailable"
+
+ADAPTER_ERROR = "adapter_error"
+ADAPTER_ERROR_LOG = "Environment adapter failed: %s, operation=%s"
+ADAPTER_CLOSE_ERROR = "Environment adapter close failed: %s"
+WIND_ADVERTISE_ERROR = "Failed to advertise wind control"
+WIND_SETUP_ERROR = "Wind adapter initialization failed"

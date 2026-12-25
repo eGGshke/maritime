@@ -3,6 +3,14 @@ import time
 from functools import partial
 from uuid import uuid4
 
+import logging
+from xml.etree.ElementTree import ParseError
+
+from bridge.config import WORLD_ENV, WORLD_CONFIG_PATH
+from bridge.config.environment import load_wind_baseline
+from bridge.environment import WIND, WIND_SETUP_ERROR
+from bridge.environment.wind import WindAdapter
+
 from gz.msgs10.battery_state_pb2 import BatteryState
 from gz.msgs10.pose_v_pb2 import Pose_V
 from gz.msgs10.world_stats_pb2 import WorldStatistics
@@ -43,7 +51,23 @@ if __name__ == MAIN_MODULE:
     environment_limits = load_environment_limits()
     session_id = str(uuid4())
     environment_state = EnvironmentState(session_id)
-    environment_controller = EnvironmentController(session_id, state, environment_state, adapters={})
+
+    adapters = {}
+
+    try:
+        adapters[WIND] = WindAdapter(node)
+
+        world_path = os.environ.get(WORLD_ENV, WORLD_CONFIG_PATH)
+        wind_baseline = load_wind_baseline(world_path)
+
+        environment_state.set_baseline(WIND, wind_baseline)
+
+    except (OSError, ParseError, ValueError, RuntimeError):
+        logging.getLogger(__name__).exception(WIND_SETUP_ERROR)
+
+    environment_controller = EnvironmentController(session_id, state, environment_state, adapters=adapters)
+
+
     transport = EngineTransport(node)
     controller = EngineController(transport, state)
     server = None
