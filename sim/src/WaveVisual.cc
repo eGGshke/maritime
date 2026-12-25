@@ -18,6 +18,7 @@
 #include <gz/msgs/param.pb.h>
 
 #include <chrono>
+#include <cstdint>
 #include <list>
 #include <mutex>
 #include <string>
@@ -40,6 +41,7 @@
 #include "gz/sim/Util.hh"
 
 #include "Wavefield.hh"
+#include "WavefieldProtocol.hh"
 #include "WaveVisual.hh"
 
 using namespace gz;
@@ -75,7 +77,7 @@ class maritime::WaveVisual::Implementation
   public: sim::Entity entity = sim::kNullEntity;
 
   /// \brief Current sim time
-  public: std::chrono::steady_clock::duration currentSimTime;
+  public: std::chrono::steady_clock::duration currentSimTime{};
 
   /// \brief Path to model
   public: std::string modelPath;
@@ -85,6 +87,10 @@ class maritime::WaveVisual::Implementation
 
   /// \brief Indicate whether the shader params have been set or not
   public: bool paramsSet = false;
+  public: std::int32_t version{0};
+  public: std::int32_t renderedVersion{0};
+  public: std::string operationId;
+  public: std::chrono::steady_clock::time_point nextAck{};
 
   /// \brief Shader param. Recale x and y components of normals.
   public: float rescale = 0.5f;
@@ -109,6 +115,7 @@ class maritime::WaveVisual::Implementation
 
   /// \brief Transport node.
   public: transport::Node node;
+  public: transport::Node::Publisher ack;
 
   /// \brief All rendering operations must happen within this call
   public: void OnUpdate();
@@ -226,8 +233,12 @@ void WaveVisual::Configure(const sim::Entity &_entity,
       std::bind(&WaveVisual::Implementation::OnUpdate, this->dataPtr.get()));
 
   // Subscribe to receive the wavefield parameters.
-  this->dataPtr->node.Subscribe(this->dataPtr->wavefield.Topic(),
-    &WaveVisual::Implementation::OnWavefield, this->dataPtr.get());
+  if (!this->dataPtr->node.Subscribe(this->dataPtr->wavefield.Topic(),
+    &WaveVisual::Implementation::OnWavefield, this->dataPtr.get()))
+    gzerr << wave::kSubscribeError << std::endl;
+  this->dataPtr->ack = this->dataPtr->node.Advertise<msgs::Param>(wave::kVisualTopic);
+  if (!this->dataPtr->ack.Valid())
+    gzerr << wave::kAckError << std::endl;
 }
 
 //////////////////////////////////////////////////
@@ -298,7 +309,10 @@ void WaveVisual::Implementation::OnUpdate()
   if (!this->material)
     return;
 
-  std::lock_guard<std::mutex> lock(this->mutex);
+  std::unique_lock<std::mutex> lock(this->mutex);
+
+  if (this->version == 0)
+    return;
 
   // params that only need to be set once
   if (!this->paramsSet)
@@ -324,60 +338,6 @@ void WaveVisual::Implementation::OnUpdate()
         static_cast<float>(this->bumpSpeed.Y())};
     (*vsParams)["bumpSpeed"].InitializeBuffer(2);
     (*vsParams)["bumpSpeed"].UpdateBuffer(bumpSpeedV);
-
-    // wavefield parameters:
-    (*vsParams)["Nwaves"] = static_cast<int>(this->wavefield.Number());
-    float amplitudeV[3] = {
-        static_cast<float>(this->wavefield.Amplitude_V()[0]),
-        static_cast<float>(this->wavefield.Amplitude_V()[1]),
-        static_cast<float>(this->wavefield.Amplitude_V()[2])};
-    (*vsParams)["amplitude"].InitializeBuffer(3);
-    (*vsParams)["amplitude"].UpdateBuffer(amplitudeV);
-
-    float wavenumberV[3] = {
-        static_cast<float>(this->wavefield.Wavenumber_V()[0]),
-        static_cast<float>(this->wavefield.Wavenumber_V()[1]),
-        static_cast<float>(this->wavefield.Wavenumber_V()[2])};
-    (*vsParams)["wavenumber"].InitializeBuffer(3);
-    (*vsParams)["wavenumber"].UpdateBuffer(wavenumberV);
-
-    float omegaV[3] = {
-        static_cast<float>(this->wavefield.AngularFrequency_V()[0]),
-        static_cast<float>(this->wavefield.AngularFrequency_V()[1]),
-        static_cast<float>(this->wavefield.AngularFrequency_V()[2])};
-    (*vsParams)["omega"].InitializeBuffer(3);
-    (*vsParams)["omega"].UpdateBuffer(omegaV);
-
-    auto directions0 = this->wavefield.Direction_V()[0];
-    float dir0[2] = {
-        static_cast<float>(directions0.X()),
-        static_cast<float>(directions0.Y())};
-    (*vsParams)["dir0"].InitializeBuffer(2);
-    (*vsParams)["dir0"].UpdateBuffer(dir0);
-
-    auto directions1 = this->wavefield.Direction_V()[1];
-    float dir1[2] = {
-        static_cast<float>(directions1.X()),
-        static_cast<float>(directions1.Y())};
-    (*vsParams)["dir1"].InitializeBuffer(2);
-    (*vsParams)["dir1"].UpdateBuffer(dir1);
-
-    auto directions2 = this->wavefield.Direction_V()[2];
-    float dir2[2] = {
-        static_cast<float>(directions2.X()),
-        static_cast<float>(directions2.Y())};
-    (*vsParams)["dir2"].InitializeBuffer(2);
-    (*vsParams)["dir2"].UpdateBuffer(dir2);
-
-    float steepnessV[3] = {
-        static_cast<float>(this->wavefield.Steepness_V()[0]),
-        static_cast<float>(this->wavefield.Steepness_V()[1]),
-        static_cast<float>(this->wavefield.Steepness_V()[2])};
-    (*vsParams)["steepness"].InitializeBuffer(3);
-    (*vsParams)["steepness"].UpdateBuffer(steepnessV);
-
-    float tau = this->wavefield.Tau();
-    (*vsParams)["tau"] = tau;
 
     // camera_position_object_space is a constant defined by ogre.
     (*vsParams)["camera_position_object_space"] = 1;
@@ -423,6 +383,74 @@ void WaveVisual::Implementation::OnUpdate()
     this->paramsSet = true;
   }
 
+  const bool newVersion = this->renderedVersion != this->version;
+  if (newVersion)
+  {
+    // wavefield parameters:
+    auto vsParams = this->material->VertexShaderParams();
+    (*vsParams)["Nwaves"] = static_cast<int>(this->wavefield.Number());
+    float amplitudeV[3] = {
+        static_cast<float>(this->wavefield.Amplitude_V()[0]),
+        static_cast<float>(this->wavefield.Amplitude_V()[1]),
+        static_cast<float>(this->wavefield.Amplitude_V()[2])};
+    if (this->renderedVersion == 0)
+      (*vsParams)["amplitude"].InitializeBuffer(3);
+    (*vsParams)["amplitude"].UpdateBuffer(amplitudeV);
+
+    float wavenumberV[3] = {
+        static_cast<float>(this->wavefield.Wavenumber_V()[0]),
+        static_cast<float>(this->wavefield.Wavenumber_V()[1]),
+        static_cast<float>(this->wavefield.Wavenumber_V()[2])};
+    if (this->renderedVersion == 0)
+      (*vsParams)["wavenumber"].InitializeBuffer(3);
+    (*vsParams)["wavenumber"].UpdateBuffer(wavenumberV);
+
+    float omegaV[3] = {
+        static_cast<float>(this->wavefield.AngularFrequency_V()[0]),
+        static_cast<float>(this->wavefield.AngularFrequency_V()[1]),
+        static_cast<float>(this->wavefield.AngularFrequency_V()[2])};
+    if (this->renderedVersion == 0)
+      (*vsParams)["omega"].InitializeBuffer(3);
+    (*vsParams)["omega"].UpdateBuffer(omegaV);
+
+    auto directions0 = this->wavefield.Direction_V()[0];
+    float dir0[2] = {
+        static_cast<float>(directions0.X()),
+        static_cast<float>(directions0.Y())};
+    if (this->renderedVersion == 0)
+      (*vsParams)["dir0"].InitializeBuffer(2);
+    (*vsParams)["dir0"].UpdateBuffer(dir0);
+
+    auto directions1 = this->wavefield.Direction_V()[1];
+    float dir1[2] = {
+        static_cast<float>(directions1.X()),
+        static_cast<float>(directions1.Y())};
+    if (this->renderedVersion == 0)
+      (*vsParams)["dir1"].InitializeBuffer(2);
+    (*vsParams)["dir1"].UpdateBuffer(dir1);
+
+    auto directions2 = this->wavefield.Direction_V()[2];
+    float dir2[2] = {
+        static_cast<float>(directions2.X()),
+        static_cast<float>(directions2.Y())};
+    if (this->renderedVersion == 0)
+      (*vsParams)["dir2"].InitializeBuffer(2);
+    (*vsParams)["dir2"].UpdateBuffer(dir2);
+
+    float steepnessV[3] = {
+        static_cast<float>(this->wavefield.Steepness_V()[0]),
+        static_cast<float>(this->wavefield.Steepness_V()[1]),
+        static_cast<float>(this->wavefield.Steepness_V()[2])};
+    if (this->renderedVersion == 0)
+      (*vsParams)["steepness"].InitializeBuffer(3);
+    (*vsParams)["steepness"].UpdateBuffer(steepnessV);
+
+    float tau = this->wavefield.Tau();
+    (*vsParams)["tau"] = tau;
+
+    this->renderedVersion = this->version;
+  }
+
   // time variables need to be updated every iteration
   {
     float floatValue = (std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -431,13 +459,32 @@ void WaveVisual::Implementation::OnUpdate()
     params = this->material->VertexShaderParams();
     (*params)["t"] = floatValue;
   }
+
+  const auto now = std::chrono::steady_clock::now();
+  if (this->ack.Valid() && (newVersion || now >= this->nextAck))
+  {
+    const double simTime = std::chrono::duration<double>(this->currentSimTime).count();
+    const auto msg = wave::Acknowledgement(this->wavefield, this->renderedVersion,
+                                           this->operationId, wave::kVisual, simTime);
+    this->nextAck = now + wave::kPublishInterval;
+    lock.unlock();
+    if (!this->ack.Publish(msg))
+      gzerr << wave::kAckError << std::endl;
+  }
 }
 
 //////////////////////////////////////////////////
 void WaveVisual::Implementation::OnWavefield(const msgs::Param &_msg)
 {
+  const auto next = wave::ReadInt(_msg, wave::kVersion);
+  if (!next || !wave::ValidSnapshot(_msg))
+    return;
   std::lock_guard<std::mutex> lock(this->mutex);
+  if (*next <= this->version)
+    return;
   this->wavefield.Load(_msg);
+  this->version = *next;
+  this->operationId = *wave::ReadString(_msg, wave::kOperationId);
 }
 
 GZ_ADD_PLUGIN(maritime::WaveVisual,

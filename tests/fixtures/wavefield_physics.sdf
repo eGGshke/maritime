@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<sdf version="1.10">
+  <world name="wavefield_test">
+    <gravity>0 0 -9.8</gravity>
+    <plugin filename="libWavefieldControl.dylib" name="maritime::WavefieldControl">
+      <gain>0.3</gain>
+      <period>5</period>
+      <direction>0</direction>
+      <steepness>0</steepness>
+    </plugin>
+    <model name="wamv">
+      <link name="base_link"/>
+      <plugin filename="libSurface.dylib" name="maritime::Surface">
+        <surface_id>left</surface_id>
+        <link_name>base_link</link_name>
+        <hull_length>4.9</hull_length>
+        <hull_radius>0.213</hull_radius>
+        <fluid_level>0</fluid_level>
+        <fluid_density>997.7735</fluid_density>
+        <points>
+          <point>0.6 1.03 0</point>
+          <point>-1.4 1.03 0</point>
+        </points>
+        <wavefield>
+          <topic>/gazebo/wavefield/parameters</topic>
+        </wavefield>
+      </plugin>
+      <plugin filename="libSurface.dylib" name="maritime::Surface">
+        <surface_id>right</surface_id>
+        <link_name>base_link</link_name>
+        <hull_length>4.9</hull_length>
+        <hull_radius>0.213</hull_radius>
+        <fluid_level>0</fluid_level>
+        <fluid_density>997.7735</fluid_density>
+        <points>
+          <point>0.6 -1.03 0</point>
+          <point>-1.4 -1.03 0</point>
+        </points>
+        <wavefield>
+          <topic>/gazebo/wavefield/parameters</topic>
+        </wavefield>
+      </plugin>
+    </model>
+  </world>
+</sdf>

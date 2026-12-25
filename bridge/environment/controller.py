@@ -1,3 +1,5 @@
+from bridge.recording.session import record_event
+from bridge.environment import EVENTS_TOPIC
 import logging
 from collections import deque
 from dataclasses import replace
@@ -236,7 +238,7 @@ class EnvironmentController:
     def _record(self, operation, result, reason, world):
         now_ns = self._clock_ns()
 
-        self._events.append({
+        event = {
             SESSION_ID_FIELD: self._session_id,
             OPERATION_ID_FIELD: operation.operation_id,
             CLIENT_ID_FIELD: operation.client_id,
@@ -249,7 +251,9 @@ class EnvironmentController:
             SIM_TIME_FIELD: world.get(SIM_TIME_FIELD),
             RECEIVED_MS_FIELD: (operation.received_ns - self._started_ns) // NS_PER_MS,
             LATENCY_MS_FIELD: (now_ns - operation.received_ns) // NS_PER_MS,
-        })
+        }
+        self._events.append(event)
+        record_event(EVENTS_TOPIC, event)
 
     def drain_events(self):
         with self._lock:

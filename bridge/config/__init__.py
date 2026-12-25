@@ -25,13 +25,17 @@ ENVIRONMENT_CONFIG_FIELDS = {
     LIGHT: {MIN_DIFFUSE_KEY, MAX_DIFFUSE_KEY},
 }
 
-CONFIG_SECTIONS_ERROR = "Invalid environment configuration sections"
-CONFIG_FIELDS_ERROR = "Invalid configuration fields: {}"
-CONFIG_VALUE_ERROR = "Invalid configuration value: {}"
-CONFIG_RANGE_ERROR = "Invalid configuration range: {}"
-
 WORLD_ENV = "WORLD"
 WORLD_CONFIG_PATH = Path(__file__).resolve().parents[2] / "sim/worlds/sydney_regatta.sdf"
 
 WIND_VECTOR_PATH = "world/wind/linear_velocity"
 WIND_BASELINE_ERROR = "Invalid wind baseline in world configuration"
+
+WAMV_MODEL_PATH = Path(__file__).resolve().parents[2] / "sim/models/wam-v/model.sdf"
+CURRENT_VECTOR_PATH = "model/plugin[@name='gz::sim::systems::Hydrodynamics']/default_current"
+
+CONFIG_SECTIONS_ERROR = "Invalid environment configuration sections"
+CONFIG_FIELDS_ERROR = "Invalid configuration fields: {}"
+CONFIG_VALUE_ERROR = "Invalid configuration value: {}"
+CONFIG_RANGE_ERROR = "Invalid configuration range: {}"
+CURRENT_BASELINE_ERROR = "Invalid current baseline in model configuration"

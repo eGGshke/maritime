@@ -1,5 +1,6 @@
 #TODO: Need on classes
 import foxglove
+from bridge.recording.session import record_event
 
 from gz.msgs10.battery_state_pb2 import BatteryState
 
@@ -42,6 +43,7 @@ def on_battery(msg: BatteryState):
     }
 
     foxglove.log(FOXGLOVE_BATTERY_TOPIC, data)
+    record_event(FOXGLOVE_BATTERY_TOPIC, data)
     if last_battery_ns is None:
         print(BATTERY_LABEL, data, flush=True)
 

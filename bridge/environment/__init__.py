@@ -100,6 +100,16 @@ RESPONSE_SCHEMA = {
     "additionalProperties": False,
 }
 
+# Foxglove reads the result directly from JSON; nullable details stay in the wire response.
+FOXGLOVE_RESPONSE_SCHEMA = {
+    TYPE_KEY: OBJECT_TYPE,
+    PROPERTIES_KEY: {
+        RESULT_FIELD: RESPONSE_SCHEMA[PROPERTIES_KEY][RESULT_FIELD],
+    },
+    REQUIRED_KEY: [RESULT_FIELD],
+    EXTRA_FIELDS_KEY: True,
+}
+
 MINIMUM_KEY = "minimum"
 MAXIMUM_KEY = "maximum"
 EXCLUSIVE_MAXIMUM_KEY = "exclusiveMaximum"
@@ -170,6 +180,30 @@ def build_request_schema(value_properties):
             ],
         ],
     }
+
+def build_foxglove_request_schema(value_properties):
+    # Both vectors share the same fields; advertise their union, validate the selected target in bridge.
+    properties = {
+        field: number_range(
+            min(value_properties[target][field][MINIMUM_KEY] for target in VECTOR_TARGETS),
+            max(value_properties[target][field][MAXIMUM_KEY] for target in VECTOR_TARGETS),
+        )
+        for field in VECTOR_FIELDS
+    }
+    properties.update(value_properties[WAVES])
+    properties.update(value_properties[LIGHT])
+    return {
+        **REQUEST_SCHEMA_BASE,
+        PROPERTIES_KEY: {
+            **REQUEST_SCHEMA_BASE[PROPERTIES_KEY],
+            VALUES_FIELD: {
+                TYPE_KEY: OBJECT_TYPE,
+                PROPERTIES_KEY: properties,
+                EXTRA_FIELDS_KEY: False,
+            },
+        },
+    }
+
 
 SESSION_ID_FIELD = "session_id"
 FACTORS_FIELD = "factors"
@@ -341,14 +375,77 @@ EVENTS_SCHEMA = {
     },
 }
 
+ADAPTER_ERROR_LOG = "Environment adapter failed: %s, operation=%s"
+
 WIND_CONTROL_TOPIC = "/world/sydney_regatta/wind"
 WIND_VERTICAL_MPS = 0.0
 WIND_NO_SUBSCRIBERS = "wind_no_subscribers"
 WIND_PUBLISH_FAILED = "wind_publish_failed"
 WIND_READBACK_UNAVAILABLE = "wind_readback_unavailable"
 
+CURRENT_CONTROL_TOPIC = "/ocean_current"
+CURRENT_VERTICAL_MPS = 0.0
+
+CURRENT_NO_SUBSCRIBERS = "current_no_subscribers"
+CURRENT_PUBLISH_FAILED = "current_publish_failed"
+CURRENT_READBACK_UNAVAILABLE = "current_readback_unavailable"
+
+CURRENT_ADVERTISE_ERROR = "Failed to advertise current control"
 ADAPTER_ERROR = "adapter_error"
-ADAPTER_ERROR_LOG = "Environment adapter failed: %s, operation=%s"
 ADAPTER_CLOSE_ERROR = "Environment adapter close failed: %s"
 WIND_ADVERTISE_ERROR = "Failed to advertise wind control"
 WIND_SETUP_ERROR = "Wind adapter initialization failed"
+CURRENT_SETUP_ERROR = "Current adapter initialization failed"
+
+# Native wavefield transport; direction is radians on Gazebo, degrees on Foxglove.
+WAVE_CONTROL_TOPIC = "/gazebo/wavefield/control"
+WAVE_PARAMETERS_TOPIC = "/gazebo/wavefield/parameters"
+WAVE_PHYSICS_TOPIC = "/gazebo/wavefield/physics"
+WAVE_VISUAL_TOPIC = "/gazebo/wavefield/visual"
+WAVE_ACK_TOPIC = "/sim/environment/wave_ack"
+WAVE_VERSION = "version"
+WAVE_CONSUMER = "consumer"
+WAVE_LEFT = "left"
+WAVE_RIGHT = "right"
+WAVE_RENDERER = "visual"
+WAVE_PERIOD = "period"
+WAVE_DIRECTION = "direction"
+WAVE_GAIN = "gain"
+WAVE_POINT_HEIGHT = "point_height_m"
+WAVE_REPLY_ID = "reply_operation_id"
+WAVE_REPLY_STATUS = "reply_status"
+WAVE_APPLIED = "applied"
+WAVE_BASELINE_HEIGHT = "baseline_height_m"
+WAVE_BASELINE_PERIOD = "baseline_period_s"
+WAVE_BASELINE_DIRECTION = "baseline_direction_rad"
+WAVE_SETUP_ERROR = "Wavefield adapter initialization failed"
+WAVE_PUBLISH_ERROR = "wave_publish_failed"
+WAVE_NO_SUBSCRIBERS = "wave_no_subscribers"
+WAVE_REJECTED = "wave_command_rejected"
+WAVE_PHYSICS_UNVERIFIED = "wave_physics_unverified"
+WAVE_VISUAL_UNVERIFIED = "wave_visual_unverified"
+WAVE_ACK_FRESH_NS = NS_PER_SECOND
+WAVE_REPLY_GRACE_NS = NS_PER_SECOND // 2
+WAVE_CONFIRM_TOLERANCE = 1e-6
+PROTO_DOUBLE = "double_value"
+PROTO_INT = "int_value"
+PROTO_STRING = "string_value"
+
+LIGHT_NAME = "sun"
+LIGHT_CONTROL_SERVICE = "/world/sydney_regatta/light_config"
+LIGHT_SCENE_SERVICE = "/world/sydney_regatta/scene/info"
+LIGHT_BASE_PATH = "world/light[@name='sun']/diffuse"
+LIGHT_SETUP_ERROR = "Light adapter initialization failed"
+LIGHT_BASE_ERROR = "Invalid sun baseline"
+LIGHT_SCENE_UNAVAILABLE = "light_scene_unavailable"
+LIGHT_REJECTED = "light_rejected"
+LIGHT_READBACK_UNAVAILABLE = "light_readback_unavailable"
+LIGHT_REQUEST_UNKNOWN = "light_request_unknown"
+LIGHT_WORKER_BUSY = "light_worker_busy"
+LIGHT_REQUEST_MS = 500
+LIGHT_SETTLE_S = 0.1
+LIGHT_RGB_TOLERANCE = 1e-5
+LIGHT_WORKER_JOIN_S = 0.5
+LIGHT_WORKER_CONTEXT = "spawn"
+LIGHT_SCALE_BASELINE = 1.0
+LIGHT_WORKER_ERROR = "Light transport worker failed"

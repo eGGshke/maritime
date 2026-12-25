@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, call
 
 from bridge.config.environment import EnvironmentLimits, load_environment_limits
-from bridge.environment import build_value_properties
+from bridge.environment import RESPONSE_SCHEMA, build_request_schema, build_value_properties
 from bridge.environment.control_service import (
     EnvironmentReply, create_environment_control_service, handle_control_request,
     reject_unimplemented,
@@ -161,6 +161,31 @@ EXPECTED_RESPONSE_SCHEMA = {
     'additionalProperties': False,
 }
 
+EXPECTED_FOXGLOVE_REQUEST_SCHEMA = {
+    'type': 'object',
+    'properties': {
+        TARGET: {'type': 'string', 'enum': list(TARGETS)},
+        ACTION: {'type': 'string', 'enum': [SET, RESET]},
+        VALUES: {
+            'type': 'object',
+            'properties': {
+                **EXPECTED_VALUE_PROPERTIES[WIND],
+                **EXPECTED_VALUE_PROPERTIES[WAVES],
+                **EXPECTED_VALUE_PROPERTIES[LIGHT],
+            },
+            'additionalProperties': False,
+        },
+    },
+    'required': [TARGET, ACTION],
+    'additionalProperties': False,
+}
+EXPECTED_FOXGLOVE_RESPONSE_SCHEMA = {
+    'type': 'object',
+    'properties': {RESULT: {'type': 'string', 'enum': list(RESULTS)}},
+    'required': [RESULT],
+    'additionalProperties': True,
+}
+
 VALID_SETS = (
     (WIND, {EAST: 0, NORTH: 0}),
     (WIND, {EAST: 24, NORTH: 32}),
@@ -288,8 +313,8 @@ class EnvironmentContractTest(unittest.TestCase):
         self.assertEqual((service.name, service.schema.name), (SERVICE, SERVICE_TYPE))
 
         for message, name, expected in (
-            (service.schema.request, REQUEST_TYPE, EXPECTED_REQUEST_SCHEMA),
-            (service.schema.response, RESPONSE_TYPE, EXPECTED_RESPONSE_SCHEMA),
+            (service.schema.request, REQUEST_TYPE, EXPECTED_FOXGLOVE_REQUEST_SCHEMA),
+            (service.schema.response, RESPONSE_TYPE, EXPECTED_FOXGLOVE_RESPONSE_SCHEMA),
         ):
             with self.subTest(schema=name):
                 self.assertEqual(message.encoding, JSON_ENCODING)
@@ -297,18 +322,46 @@ class EnvironmentContractTest(unittest.TestCase):
                 self.assertEqual(message.schema.encoding, SCHEMA_ENCODING)
                 self.assertEqual(json.loads(message.schema.data), expected)
 
+    def test_strict_contract_schema_preserved(self):
+        request = build_request_schema(build_value_properties(DEFAULT_LIMITS))
+        self.assertEqual(json.loads(json.dumps(request)), EXPECTED_REQUEST_SCHEMA)
+        self.assertEqual(json.loads(json.dumps(RESPONSE_SCHEMA)), EXPECTED_RESPONSE_SCHEMA)
+
+    def test_advertised_vector_range_is_union(self):
+        limits = replace(DEFAULT_LIMITS, wind_max_mps=4, current_max_mps=8)
+        service = create_environment_control_service(limits=limits)
+        schema = json.loads(service.schema.request.schema.data)
+        values = schema[SCHEMA_PROPERTIES][VALUES][SCHEMA_PROPERTIES]
+        for field in (EAST, NORTH):
+            self.assertEqual(values[field], {'type': 'number', 'minimum': -8, 'maximum': 8})
+
+        payload = json.dumps({TARGET: WIND, ACTION: SET, VALUES: {EAST: 6, NORTH: 0}}).encode()
+        self.assert_invalid(payload, INVALID_VALUES, limits=limits)
+        handler = Mock(return_value=EnvironmentReply(ACCEPTED, OP_ID))
+        payload = json.dumps({TARGET: CURRENT, ACTION: SET, VALUES: {EAST: 6, NORTH: 0}}).encode()
+        self.assertEqual(self.request(payload, handler, limits=limits), {
+            RESULT: ACCEPTED, OPERATION_ID: OP_ID, REASON: None,
+        })
+
     def test_configured_limits(self):
         limits = load_environment_limits(CUSTOM_CONFIG_PATH)
         self.assertEqual(limits, CUSTOM_LIMITS)
         service = create_environment_control_service(limits=limits)
         schema = json.loads(service.schema.request.schema.data)
-        advertised_values = {
+        advertised_values = schema[SCHEMA_PROPERTIES][VALUES][SCHEMA_PROPERTIES]
+        self.assertEqual(advertised_values, {
+            **CUSTOM_VALUE_PROPERTIES[WIND],
+            **CUSTOM_VALUE_PROPERTIES[WAVES],
+            **CUSTOM_VALUE_PROPERTIES[LIGHT],
+        })
+        strict_schema = build_request_schema(build_value_properties(limits))
+        strict_values = {
             branch[SCHEMA_PROPERTIES][TARGET][SCHEMA_CONST]:
                 branch[SCHEMA_PROPERTIES][VALUES][SCHEMA_PROPERTIES]
-            for branch in schema[SCHEMA_ONE_OF]
+            for branch in strict_schema[SCHEMA_ONE_OF]
             if TARGET in branch[SCHEMA_PROPERTIES]
         }
-        self.assertEqual(advertised_values, CUSTOM_VALUE_PROPERTIES)
+        self.assertEqual(strict_values, CUSTOM_VALUE_PROPERTIES)
 
         for target, values in CUSTOM_VALID_SETS:
             with self.subTest(target=target, values=values):

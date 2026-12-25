@@ -1,7 +1,7 @@
 [wind]
 max_mps = 40.0
 
-[current]
+[current] # Hydrodynamics (течение)
 max_mps = 5.0
 
 [waves]

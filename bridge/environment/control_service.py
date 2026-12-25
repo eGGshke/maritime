@@ -6,17 +6,20 @@ from functools import partial
 import foxglove
 
 from bridge import JSON_ENCODING
+from bridge.recording import CLIENT_ID, COMMAND, SOURCE, OPERATOR
+from bridge.recording.session import record_event
+from bridge.environment import EVENTS_TOPIC
 from bridge.environment import (
     ACTION_FIELD, ACTIONS, EAST_FIELD, EXCLUSIVE_MAXIMUM_KEY,
     INVALID, INVALID_ACTION, INVALID_ENCODING, INVALID_FIELDS,
     INVALID_JSON, INVALID_TARGET, INVALID_VALUES,
     MAXIMUM_KEY, MINIMUM_KEY, NORTH_FIELD, NOT_IMPLEMENTED,
     OPERATION_ID_FIELD, REASON_FIELD, REQUEST_TYPE,
-    RESET, RESET_FIELDS, RESPONSE_SCHEMA, RESPONSE_TYPE, RESULT_FIELD,
+    RESET, RESET_FIELDS, FOXGLOVE_RESPONSE_SCHEMA, RESPONSE_TYPE, RESULT_FIELD,
     SCHEMA_ENCODING, SERVICE_NAME, SERVICE_TYPE, SET_FIELDS,
     TARGET_FIELD, TARGETS, UNSUPPORTED, VALUES_FIELD, VECTOR_TARGETS,
     build_value_properties,
-    build_request_schema
+    build_foxglove_request_schema
 )
 
 
@@ -90,7 +93,7 @@ def valid_values(target, values, value_properties):
     return True
 
 
-def handle_control_request(request, *, on_command, value_properties):
+def _handle_control_request(request, *, on_command, value_properties):
     if request.encoding != JSON_ENCODING:
         return encode_response(EnvironmentReply(INVALID, reason=INVALID_ENCODING))
 
@@ -128,6 +131,15 @@ def handle_control_request(request, *, on_command, value_properties):
     return encode_response(on_command(request.client_id, target, action, values))
 
 
+def handle_control_request(request, *, on_command, value_properties):
+    response = _handle_control_request(request, on_command=on_command, value_properties=value_properties)
+    result = json.loads(response)
+    if result[RESULT_FIELD] == INVALID:
+        record_event(EVENTS_TOPIC, {CLIENT_ID: getattr(request, CLIENT_ID, None), SOURCE: OPERATOR,
+                                   TARGET_FIELD: None, ACTION_FIELD: None, **result}, kind=COMMAND)
+    return response
+
+
 def create_message_schema(name, spec):
     return foxglove.MessageSchema(
         encoding=JSON_ENCODING,
@@ -149,9 +161,9 @@ def create_environment_control_service(on_command=reject_unimplemented, *, limit
     schema = foxglove.ServiceSchema(
         SERVICE_TYPE,
         request=create_message_schema(
-            REQUEST_TYPE, build_request_schema(value_properties)
+            REQUEST_TYPE, build_foxglove_request_schema(value_properties)
         ),
-        response=create_message_schema(RESPONSE_TYPE, RESPONSE_SCHEMA),
+        response=create_message_schema(RESPONSE_TYPE, FOXGLOVE_RESPONSE_SCHEMA),
     )
 
     return foxglove.Service(

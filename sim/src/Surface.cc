@@ -17,7 +17,7 @@
 #include <gz/msgs/param.pb.h>
 #include <chrono>
 #include <memory>
-#include <mutex>
+#include <cstdint>
 #include <string>
 #include <vector>
 #include <gz/common/Profiler.hh>
@@ -33,6 +33,8 @@
 
 #include "Surface.hh"
 #include "Wavefield.hh"
+#include "WavefieldState.hh"
+#include "WavefieldProtocol.hh"
 
 using namespace gz;
 using namespace maritime;
@@ -44,9 +46,6 @@ class Surface::Implementation
   /// \param[in] _sdf Pointer to the SDF.
   public: void ParsePoints(const std::shared_ptr<const sdf::Element> &_sdf);
 
-  /// \brief Callback for receiving wave field updates.
-  /// \param[in] _msg The message containing all the wave field parameters.
-  public: void OnWavefield(const msgs::Param &_msg);
 
   /// \brief The link entity.
   public: sim::Link link{sim::kNullEntity};
@@ -74,11 +73,15 @@ class Surface::Implementation
   /// \brief The wavefield.
   public: Wavefield wavefield;
 
-  /// \brief A node for receiving wavefield updates.
+  public: sim::Entity world{sim::kNullEntity};
+  public: std::string consumer;
+  public: std::string operationId;
+  public: std::int32_t version{0};
+  public: bool ready{false};
+  public: bool snapshotMissing{false};
+  public: std::chrono::steady_clock::time_point nextAck{};
   public: transport::Node node;
-
-  /// \brief Mutex to protect the wavefield.
-  public: std::mutex mutex;
+  public: transport::Node::Publisher ack;
 };
 
 //////////////////////////////////////////////////
@@ -107,13 +110,6 @@ void Surface::Implementation::ParsePoints(
     // Parse the next point.
     pointElem = pointElem->GetNextElement("point");
   }
-}
-
-//////////////////////////////////////////////////
-void Surface::Implementation::OnWavefield(const msgs::Param &_msg)
-{
-  std::lock_guard<std::mutex> lock(this->mutex);
-  this->wavefield.Load(_msg);
 }
 
 //////////////////////////////////////////////////
@@ -183,8 +179,20 @@ void Surface::Configure(const sim::Entity &_entity,
   }
   this->dataPtr->gravity = *gravityOpt;
 
-  // Wavefield
+  // Both hulls read the same world component in PreUpdate.
+  this->dataPtr->world = worldEntity;
+  this->dataPtr->consumer = _sdf->Get<std::string>(wave::kSurfaceId, std::string{}).first;
+  if (this->dataPtr->consumer != wave::kLeft && this->dataPtr->consumer != wave::kRight)
+  {
+    gzerr << wave::kSurfaceIdError << std::endl;
+    return;
+  }
   this->dataPtr->wavefield.Load(_sdf);
+  this->dataPtr->wavefield.SetGain(0.0);
+  this->dataPtr->ack = this->dataPtr->node.Advertise<msgs::Param>(wave::kPhysicsTopic);
+  if (!this->dataPtr->ack.Valid())
+    gzerr << wave::kAckError << std::endl;
+  this->dataPtr->ready = true;
 
   gzdbg << "Surface plugin successfully configured with the following "
          << "parameters:" << std::endl;
@@ -197,9 +205,7 @@ void Surface::Configure(const sim::Entity &_entity,
   for (const auto &p : this->dataPtr->points)
     gzdbg << "    [" << p << "]" << std::endl;
 
-  // Subscribe to receive wavefield parameters.
-  this->dataPtr->node.Subscribe(this->dataPtr->wavefield.Topic(),
-    &Surface::Implementation::OnWavefield, this->dataPtr.get());
+
 }
 
 //////////////////////////////////////////////////
@@ -208,8 +214,29 @@ void Surface::PreUpdate(const sim::UpdateInfo &_info,
 {
   GZ_PROFILE("Surface::PreUpdate");
 
-  if (_info.paused)
+  if (_info.paused || !this->dataPtr->ready)
     return;
+
+  const auto *snapshot = wave::ReadWorldSnapshot(_ecm, this->dataPtr->world);
+  bool newVersion = false;
+  bool currentSnapshot = false;
+  if (snapshot)
+  {
+    const auto version = wave::ReadInt(*snapshot, wave::kVersion);
+    const auto operationId = wave::ReadString(*snapshot, wave::kOperationId);
+    if (version && *version != this->dataPtr->version && wave::ValidSnapshot(*snapshot))
+    {
+      this->dataPtr->wavefield.Load(*snapshot);
+      this->dataPtr->version = *version;
+      this->dataPtr->operationId = *operationId;
+      newVersion = true;
+    }
+    currentSnapshot = version && *version > 0 && *version == this->dataPtr->version &&
+                      operationId && *operationId == this->dataPtr->operationId;
+  }
+  if (!currentSnapshot && !this->dataPtr->snapshotMissing)
+    gzerr << wave::kSnapshotUnavailable << this->dataPtr->consumer << std::endl;
+  this->dataPtr->snapshotMissing = !currentSnapshot;
 
   // Vehicle frame transform.
   const auto kPose = this->dataPtr->link.WorldPose(_ecm);
@@ -222,7 +249,7 @@ void Surface::PreUpdate(const sim::UpdateInfo &_info,
   const math::Vector3d kEuler = (*kPose).Rot().Euler();
   math::Quaternion vq(kEuler.X(), kEuler.Y(), kEuler.Z());
 
-  std::lock_guard<std::mutex> lock(this->dataPtr->mutex);
+  const double simTime = std::chrono::duration<double>(_info.simTime).count();
 
   for (auto const &bpnt : this->dataPtr->points)
   {
@@ -238,7 +265,6 @@ void Surface::PreUpdate(const sim::UpdateInfo &_info,
     point.Y() = (*kPose).Pos().Y() + kBpntW.Y();
 
     // Compute the depth at the grid point.
-    double simTime = std::chrono::duration<double>(_info.simTime).count();
     double depth = this->dataPtr->wavefield.ComputeDepthSimply(point, simTime);
 
     // Vertical wave displacement.
@@ -272,6 +298,16 @@ void Surface::PreUpdate(const sim::UpdateInfo &_info,
     // gzdbg << "gravity z: " << -this->dataPtr->gravity.Z() << std::endl;
     // gzdbg << "fluid density: " << this->dataPtr->fluidDensity << std::endl;
     // gzdbg << "Force: " << kBuoyForce << std::endl << std::endl;
+  }
+  const auto now = std::chrono::steady_clock::now();
+  if (currentSnapshot && this->dataPtr->ack.Valid() &&
+      (newVersion || now >= this->dataPtr->nextAck))
+  {
+    const auto msg = wave::Acknowledgement(this->dataPtr->wavefield, this->dataPtr->version,
+                                           this->dataPtr->operationId, this->dataPtr->consumer, simTime);
+    if (!this->dataPtr->ack.Publish(msg))
+      gzerr << wave::kAckError << std::endl;
+    this->dataPtr->nextAck = now + wave::kPublishInterval;
   }
 }
 

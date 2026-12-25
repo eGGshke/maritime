@@ -1,6 +1,7 @@
 from functools import partial
 
 import foxglove
+from bridge.recording.session import record_event
 
 from gz.msgs10.double_pb2 import Double
 from gz.msgs10.model_pb2 import Model
@@ -53,7 +54,8 @@ class EngineTelemetry:
             if engine is not None and joint.HasField(AXIS_FIELD):
                 self._states[engine].update_velocity(joint.axis1.velocity, sim_ns)
 
-    def publish(self):
+    def snapshot(self):
+        states = {}
         for engine in ENGINES:
             requested, changed_ns = self._controller.requested_state(engine)
             snapshot = self._states[engine].snapshot()
@@ -79,4 +81,10 @@ class EngineTelemetry:
                 if velocity and velocity.sim_ns is not None else None,
             }
 
+            states[engine] = data
+        return states
+
+    def publish(self):
+        for engine, data in self.snapshot().items():
             self._channels[engine].log(data)
+            record_event(ENGINE_STATE_TOPICS[engine], data)

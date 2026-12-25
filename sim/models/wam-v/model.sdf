@@ -322,6 +322,7 @@
   <plugin
     filename="libSurface.dylib"
     name="maritime::Surface">
+    <surface_id>left</surface_id>
     <link_name>base_link</link_name>
     <hull_length>4.9</hull_length>
     <hull_radius>0.213</hull_radius>
@@ -339,6 +340,7 @@
   <plugin
     filename="libSurface.dylib"
     name="maritime::Surface">
+    <surface_id>right</surface_id>
     <link_name>base_link</link_name>
     <hull_length>4.9</hull_length>
     <hull_radius>0.213</hull_radius>
@@ -357,6 +359,7 @@
     filename="gz-sim-hydrodynamics-system"
     name="gz::sim::systems::Hydrodynamics">
     <link_name>base_link</link_name>
+    <default_current>0 0 0</default_current>
     <xDotU>0.0</xDotU>
     <yDotV>0.0</yDotV>
     <nDotR>0.0</nDotR>

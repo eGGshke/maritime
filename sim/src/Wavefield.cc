@@ -30,6 +30,8 @@
 #include <gz/math/Pose3.hh>
 #include <gz/math/Vector2.hh>
 #include <gz/math/Vector3.hh>
+#include <utility>
+#include "WavefieldConstants.hh"
 
 #include "Wavefield.hh"
 
@@ -38,9 +40,9 @@ using namespace maritime;
 
 ///////////////////////////////////////////////////////////////////////////////
 // Utilities
-std::ostream &operator<<(std::ostream &_os, const std::vector<double> &_vec)
+std::ostream& operator<<(std::ostream& _os, const std::vector<double>& _vec)
 {
-    for (auto &&v : _vec) // NOLINT
+    for (auto&& v : _vec) // NOLINT
         _os << v << ", ";
     return _os;
 }
@@ -58,6 +60,19 @@ public:
           wavelength(2 * M_PI / this->DeepWaterDispersionToWavenumber(2.0 * M_PI)),
           wavenumber(this->DeepWaterDispersionToWavenumber(2.0 * M_PI)), tau(2.0), gain(1.0)
     {
+    }
+
+public:
+    double HeightBound() const
+    {
+        double sum = 0.0;
+
+        for (const double amplitude : this->amplitudes)
+        {
+            sum += std::abs(amplitude);
+        }
+
+        return wave::kHeightFactor * sum;
     }
 
     /// \brief Populate a msg::Param with the current wavefield parameters.
@@ -195,8 +210,8 @@ void Wavefield::Implementation::RecalculateCwr()
 {
     // Derived mean values
     this->angularFrequency = 2.0 * M_PI / this->period;
-    this->wavenumber       = this->DeepWaterDispersionToWavenumber(this->angularFrequency);
-    this->wavelength       = 2.0 * M_PI / this->wavenumber;
+    this->wavenumber = this->DeepWaterDispersionToWavenumber(this->angularFrequency);
+    this->wavelength = 2.0 * M_PI / this->wavenumber;
 
     // Update components
     this->angularFrequencies.clear();
@@ -208,13 +223,13 @@ void Wavefield::Implementation::RecalculateCwr()
 
     for (size_t i = 0; i < this->number; ++i)
     {
-        const int n              = i - this->number / 2;
+        const int n = i - this->number / 2;
         const double scaleFactor = std::pow(this->scale, n);
-        const double a           = scaleFactor * this->amplitude;
-        const double k           = this->wavenumber / scaleFactor;
-        const double omega       = this->DeepWaterDispersionToOmega(k);
-        const double phi         = this->phase;
-        double q                 = 0.0;
+        const double a = scaleFactor * this->amplitude;
+        const double k = this->wavenumber / scaleFactor;
+        const double omega = this->DeepWaterDispersionToOmega(k);
+        const double phi = this->phase;
+        double q = 0.0;
         if (!math::equal(a, 0.0))
         {
             q = std::min(1.0, this->steepness / (a * k * this->number));
@@ -240,9 +255,9 @@ void Wavefield::Implementation::RecalculateCwr()
 double Wavefield::Implementation::Pm(double _omega, double _omegaP) const
 {
     double alpha = 0.0081;
-    double g     = 9.81;
+    double g = 9.81;
     return alpha * std::pow(g, 2.0) / std::pow(_omega, 5.0) *
-           std::exp(-(5.0 / 4.0) * std::pow(_omegaP / _omega, 4.0));
+        std::exp(-(5.0 / 4.0) * std::pow(_omegaP / _omega, 4.0));
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -250,8 +265,8 @@ void Wavefield::Implementation::RecalculatePms()
 {
     // Derived mean values
     this->angularFrequency = 2.0 * M_PI / this->period;
-    this->wavenumber       = this->DeepWaterDispersionToWavenumber(this->angularFrequency);
-    this->wavelength       = 2.0 * M_PI / this->wavenumber;
+    this->wavenumber = this->DeepWaterDispersionToWavenumber(this->angularFrequency);
+    this->wavelength = 2.0 * M_PI / this->wavenumber;
 
     // Update components
     this->angularFrequencies.clear();
@@ -269,14 +284,14 @@ void Wavefield::Implementation::RecalculatePms()
 
     for (size_t i = 0; i < this->number; ++i)
     {
-        const int n              = i - 1;
+        const int n = static_cast<int>(i) - 1;
         const double scaleFactor = std::pow(this->scale, n);
-        const double omega       = this->angularFrequency * scaleFactor;
-        const double pms         = this->Pm(omega, this->angularFrequency);
-        const double a           = this->gain * std::sqrt(2.0 * pms * omegaSpacing[i]);
-        const double k           = this->DeepWaterDispersionToWavenumber(omega);
-        const double phi         = this->phase;
-        double q                 = 0.0;
+        const double omega = this->angularFrequency * scaleFactor;
+        const double pms = this->Pm(omega, this->angularFrequency);
+        const double a = this->gain * std::sqrt(2.0 * pms * omegaSpacing[i]);
+        const double k = this->DeepWaterDispersionToWavenumber(omega);
+        const double phi = this->phase;
+        double q = 0.0;
         if (!math::equal(a, 0.0))
         {
             q = std::min(1.0, this->steepness / (a * k * this->number));
@@ -312,8 +327,8 @@ void Wavefield::Implementation::Recalculate()
     else
     {
         gzwarn << "Wavefield model specified as <" << this->model
-               << "> which is not one of the two supported wavefield models: "
-               << "PMS or CWR!!!" << std::endl;
+            << "> which is not one of the two supported wavefield models: "
+            << "PMS or CWR!!!" << std::endl;
     }
 }
 
@@ -335,7 +350,7 @@ double Wavefield::Implementation::DeepWaterDispersionToWavenumber(double _omega)
 void Wavefield::Implementation::FillParameters()
 {
     this->params.mutable_params()->clear();
-    auto *params = this->params.mutable_params();
+    auto* params = this->params.mutable_params();
 
     // size.
     gz::msgs::Any sizeValue;
@@ -430,35 +445,35 @@ Wavefield::~Wavefield()
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-void Wavefield::Load(const std::shared_ptr<const sdf::Element> &_sdf)
+void Wavefield::Load(const std::shared_ptr<const sdf::Element>& _sdf)
 {
     if (!_sdf->HasElement("wavefield"))
         return;
 
-    auto ptr          = const_cast<sdf::Element *>(_sdf.get());
+    auto ptr = const_cast<sdf::Element*>(_sdf.get());
     auto sdfWavefield = ptr->GetElement("wavefield");
 
     this->dataPtr->topic = sdfWavefield->Get<std::string>("topic", this->dataPtr->topic).first;
-    this->dataPtr->size  = sdfWavefield->Get<math::Vector2d>("size", this->dataPtr->size).first;
+    this->dataPtr->size = sdfWavefield->Get<math::Vector2d>("size", this->dataPtr->size).first;
     this->dataPtr->cellCount =
         sdfWavefield->Get<math::Vector2d>("cell_count", this->dataPtr->cellCount).first;
     if (sdfWavefield->HasElement("wave"))
     {
         auto sdfWave = sdfWavefield->GetElement("wave");
 
-        this->dataPtr->model  = sdfWave->Get<std::string>("model", "PMS").first;
+        this->dataPtr->model = sdfWave->Get<std::string>("model", "PMS").first;
         this->dataPtr->number = sdfWave->Get<double>("number", this->dataPtr->number).first;
         this->dataPtr->amplitude =
             sdfWave->Get<double>("amplitude", this->dataPtr->amplitude).first;
         this->dataPtr->period = sdfWave->Get<double>("period", this->dataPtr->period).first;
-        this->dataPtr->phase  = sdfWave->Get<double>("phase", this->dataPtr->phase).first;
+        this->dataPtr->phase = sdfWave->Get<double>("phase", this->dataPtr->phase).first;
         this->dataPtr->direction =
             sdfWave->Get<double>("direction", this->dataPtr->direction).first;
         this->dataPtr->scale = sdfWave->Get<double>("scale", this->dataPtr->scale).first;
         this->dataPtr->angle = sdfWave->Get<double>("angle", this->dataPtr->angle).first;
         this->dataPtr->steepness =
             sdfWave->Get<double>("steepness", this->dataPtr->steepness).first;
-        this->dataPtr->tau  = sdfWave->Get<double>("tau", this->dataPtr->tau).first;
+        this->dataPtr->tau = sdfWave->Get<double>("tau", this->dataPtr->tau).first;
         this->dataPtr->gain = sdfWave->Get<double>("gain", this->dataPtr->gain).first;
 
         this->dataPtr->Recalculate();
@@ -470,19 +485,23 @@ void Wavefield::Load(const std::shared_ptr<const sdf::Element> &_sdf)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-void Wavefield::Load(const msgs::Param &_msg)
+void Wavefield::Load(const msgs::Param& _msg)
 {
     auto params = _msg.params();
 
     if (params.count("size") > 0)
     {
-        this->dataPtr->size = {params["size"].vector3d_value().x(),
-                               params["size"].vector3d_value().y()};
+        this->dataPtr->size = {
+            params["size"].vector3d_value().x(),
+            params["size"].vector3d_value().y()
+        };
     }
     if (params.count("cell_count") > 0)
     {
-        this->dataPtr->cellCount = {params["cell_count"].vector3d_value().x(),
-                                    params["cell_count"].vector3d_value().y()};
+        this->dataPtr->cellCount = {
+            params["cell_count"].vector3d_value().x(),
+            params["cell_count"].vector3d_value().y()
+        };
     }
     if (params.count("number") > 0)
     {
@@ -679,10 +698,11 @@ void Wavefield::SetTau(double _tau)
     this->dataPtr->tau = _tau;
 }
 
-///////////////////////////////////////////////////////////////////////////////
 void Wavefield::SetGain(double _gain)
 {
     this->dataPtr->gain = _gain;
+    this->dataPtr->Recalculate();
+    this->dataPtr->FillParameters();
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -693,37 +713,37 @@ void Wavefield::SetDirection(double _direction)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-const std::vector<double> &Wavefield::AngularFrequency_V() const
+const std::vector<double>& Wavefield::AngularFrequency_V() const
 {
     return this->dataPtr->angularFrequencies;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-const std::vector<double> &Wavefield::Amplitude_V() const
+const std::vector<double>& Wavefield::Amplitude_V() const
 {
     return this->dataPtr->amplitudes;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-const std::vector<double> &Wavefield::Phase_V() const
+const std::vector<double>& Wavefield::Phase_V() const
 {
     return this->dataPtr->phases;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-const std::vector<double> &Wavefield::Steepness_V() const
+const std::vector<double>& Wavefield::Steepness_V() const
 {
     return this->dataPtr->steepnesses;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-const std::vector<double> &Wavefield::Wavenumber_V() const
+const std::vector<double>& Wavefield::Wavenumber_V() const
 {
     return this->dataPtr->wavenumbers;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-const std::vector<math::Vector2d> &Wavefield::Direction_V() const
+const std::vector<math::Vector2d>& Wavefield::Direction_V() const
 {
     return this->dataPtr->directions;
 }
@@ -747,7 +767,7 @@ void Wavefield::DebugPrint() const
     gzmsg << "wavenumbers: " << this->dataPtr->wavenumbers << std::endl;
     gzmsg << "omegas:      " << this->dataPtr->angularFrequencies << std::endl;
     gzmsg << "periods:     ";
-    for (auto &&omega : this->dataPtr->angularFrequencies) // NOLINT
+    for (auto&& omega : this->dataPtr->angularFrequencies) // NOLINT
     {
         gzmsg << 2.0 * M_PI / omega << ", ";
     }
@@ -755,7 +775,7 @@ void Wavefield::DebugPrint() const
     gzmsg << "phases:      " << this->dataPtr->phases << std::endl;
     gzmsg << "steepnesses: " << this->dataPtr->steepnesses << std::endl;
     gzmsg << "directions:  ";
-    for (auto &&d : this->dataPtr->directions) // NOLINT
+    for (auto&& d : this->dataPtr->directions) // NOLINT
     {
         gzmsg << d << "; ";
     }
@@ -763,19 +783,19 @@ void Wavefield::DebugPrint() const
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-double Wavefield::ComputeDepthSimply(const math::Vector3d &_point, double _time, double _timeInit)
+double Wavefield::ComputeDepthSimply(const math::Vector3d& _point, double _time, double _timeInit)
 {
     double h = 0.0;
     for (std::size_t i = 0; i < this->Number(); ++i)
     {
-        double k     = this->Wavenumber_V()[i];
-        double a     = this->Amplitude_V()[i];
-        double dx    = this->Direction_V()[i].X();
-        double dy    = this->Direction_V()[i].Y();
-        double dot   = _point.X() * dx + _point.Y() * dy;
+        double k = this->Wavenumber_V()[i];
+        double a = this->Amplitude_V()[i];
+        double dx = this->Direction_V()[i].X();
+        double dy = this->Direction_V()[i].Y();
+        double dot = _point.X() * dx + _point.Y() * dy;
         double omega = this->AngularFrequency_V()[i];
         double theta = k * dot - omega * _time;
-        double c     = cos(theta);
+        double c = cos(theta);
         h += a * c;
     }
 
@@ -784,55 +804,55 @@ double Wavefield::ComputeDepthSimply(const math::Vector3d &_point, double _time,
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-double Wavefield::ComputeDepthDirectly(const math::Vector3d &_point, double _time, double _timeInit)
+double Wavefield::ComputeDepthDirectly(const math::Vector3d& _point, double _time, double _timeInit)
 {
     // Struture for passing wave parameters to lambdas
     struct WaveParams
     {
-        WaveParams(const std::vector<double> &_a, const std::vector<double> &_k,
-                   const std::vector<double> &_omega, const std::vector<double> &_phi,
-                   const std::vector<double> &_q, const std::vector<math::Vector2d> &_dir)
+        WaveParams(const std::vector<double>& _a, const std::vector<double>& _k,
+                   const std::vector<double>& _omega, const std::vector<double>& _phi,
+                   const std::vector<double>& _q, const std::vector<math::Vector2d>& _dir)
             : a(_a), k(_k), omega(_omega), phi(_phi), q(_q), dir(_dir)
         {
         }
 
-        const std::vector<double> &a;
-        const std::vector<double> &k;
-        const std::vector<double> &omega;
-        const std::vector<double> &phi;
-        const std::vector<double> &q;
-        const std::vector<math::Vector2d> &dir;
+        const std::vector<double>& a;
+        const std::vector<double>& k;
+        const std::vector<double>& omega;
+        const std::vector<double>& phi;
+        const std::vector<double>& q;
+        const std::vector<math::Vector2d>& dir;
     };
 
     // Compute the target function and Jacobian. Also calculate pz,
     // the z-component of the Gerstner wave, which we essentially get for free.
     // cppcheck-suppress constParameter
-    auto wave_fdf = [=](auto x, auto p, auto t, auto &wp, auto &F, auto &J)
+    auto wave_fdf = [=](auto x, auto p, auto t, auto& wp, auto& F, auto& J)
     {
-        double pz      = 0;
-        F(0)           = p.x() - x.x();
-        F(1)           = p.y() - x.y();
-        J(0, 0)        = -1;
-        J(0, 1)        = 0;
-        J(1, 0)        = 0;
-        J(1, 1)        = -1;
+        double pz = 0;
+        F(0) = p.x() - x.x();
+        F(1) = p.y() - x.y();
+        J(0, 0) = -1;
+        J(0, 1) = 0;
+        J(1, 0) = 0;
+        J(1, 1) = -1;
         const size_t n = wp.a.size();
-        for (auto &&i = 0; i < n; ++i) // NOLINT
+        for (auto&& i = 0; i < n; ++i) // NOLINT
         {
-            const double dx    = wp.dir[i].X();
-            const double dy    = wp.dir[i].Y();
-            const double q     = wp.q[i];
-            const double a     = wp.a[i];
-            const double k     = wp.k[i];
-            const double dot   = x.x() * dx + x.y() * dy;
+            const double dx = wp.dir[i].X();
+            const double dy = wp.dir[i].Y();
+            const double q = wp.q[i];
+            const double a = wp.a[i];
+            const double k = wp.k[i];
+            const double dot = x.x() * dx + x.y() * dy;
             const double theta = k * dot - wp.omega[i] * t;
-            const double s     = std::sin(theta);
-            const double c     = std::cos(theta);
-            const double qakc  = q * a * k * c;
-            const double df1x  = qakc * dx * dx;
-            const double df1y  = qakc * dx * dy;
-            const double df2x  = df1y;
-            const double df2y  = qakc * dy * dy;
+            const double s = std::sin(theta);
+            const double c = std::cos(theta);
+            const double qakc = q * a * k * c;
+            const double df1x = qakc * dx * dx;
+            const double df1y = qakc * dx * dy;
+            const double df2x = df1y;
+            const double df2y = qakc * dy * dy;
             pz += a * c;
             F(0) += a * dx * s;
             F(1) += a * dy * s;
@@ -849,19 +869,19 @@ double Wavefield::ComputeDepthDirectly(const math::Vector3d &_point, double _tim
     // this version returns the z-component of the
     // wave field at the desired point p.
     // cppcheck-suppress constParameter
-    auto solver = [=](auto &fdfunc, auto x0, auto p, auto t, auto &wp, auto tol, auto nmax)
+    auto solver = [=](auto& fdfunc, auto x0, auto p, auto t, auto& wp, auto tol, auto nmax)
     {
-        int n      = 0;
+        int n = 0;
         double err = 1;
-        double pz  = 0;
-        auto xn    = x0;
+        double pz = 0;
+        auto xn = x0;
         Eigen::Vector2d F;
         Eigen::Matrix2d J;
         while (std::abs(err) > tol && n < nmax)
         {
-            pz  = fdfunc(x0, p, t, wp, F, J);
-            xn  = x0 - J.inverse() * F;
-            x0  = xn;
+            pz = fdfunc(x0, p, t, wp, F, J);
+            xn = x0 - J.inverse() * F;
+            x0 = xn;
             err = F.norm();
             n++;
         }
@@ -873,7 +893,7 @@ double Wavefield::ComputeDepthDirectly(const math::Vector3d &_point, double _tim
                   this->Phase_V(), this->Steepness_V(), this->Direction_V());
 
     // Tolerances etc.
-    const double tol  = 1.0E-10;
+    const double tol = 1.0E-10;
     const double nmax = 30;
 
     // Use the target point as the initial guess
@@ -890,4 +910,64 @@ double Wavefield::ComputeDepthDirectly(const math::Vector3d &_point, double _tim
 msgs::Param Wavefield::Parameters() const
 {
     return this->dataPtr->params;
+}
+
+double Wavefield::HeightBound() const
+{
+    return this->dataPtr->HeightBound();
+}
+
+bool Wavefield::SetPmsParameters(double _height, double _period,
+                                 double _direction)
+{
+    if (!std::isfinite(_height) || _height < 0.0 ||
+        !std::isfinite(_period) || _period <= 0.0 ||
+        !std::isfinite(_direction) || _direction < 0.0 ||
+        _direction >= wave::kFullTurnRad)
+    {
+        return false;
+    }
+
+    auto next = utils::MakeUniqueImpl<Implementation>(*this->dataPtr);
+
+    if (next->model != wave::kPmsModel ||
+        next->number != wave::kPmsComponentCount ||
+        !std::isfinite(next->scale) || next->scale <= 1.0)
+    {
+        return false;
+    }
+
+    next->period = _period;
+    next->direction = _direction;
+    next->gain = wave::kUnitGain;
+
+    next->RecalculatePms();
+
+    const double unitHeight = next->HeightBound();
+
+    if (!std::isfinite(unitHeight) || unitHeight <= 0.0)
+    {
+        return false;
+    }
+
+    next->gain = _height / unitHeight;
+
+    if (!std::isfinite(next->gain))
+    {
+        return false;
+    }
+
+    next->RecalculatePms();
+
+    if (!std::isfinite(next->HeightBound()))
+    {
+        return false;
+    }
+
+    next->FillParameters();
+    next->active = true;
+
+    this->dataPtr = std::move(next);
+
+    return true;
 }

@@ -1,4 +1,7 @@
 import json
+from uuid import uuid4
+from bridge.recording import COMMAND, RESULT, COMMAND_ID, CLIENT_ID, SOURCE, OPERATOR, ENGINE_EVENTS_TOPIC
+from bridge.recording.session import record_event
 from functools import partial
 
 import foxglove
@@ -48,7 +51,7 @@ def unique_fields(pairs):
     return payload
 
 
-def handle_control_request(request, *, on_command):
+def _handle_control_request(request, *, on_command):
     if request.encoding != JSON_ENCODING:
         return encode_response(INVALID)
 
@@ -75,6 +78,23 @@ def handle_control_request(request, *, on_command):
     result = on_command(request.client_id, engine, action)
 
     return encode_response(result if result in RESULTS else UNKNOWN)
+
+
+def handle_control_request(request, *, on_command):
+    client = getattr(request, CLIENT_ID, None)
+    details = {COMMAND_ID: str(uuid4()), CLIENT_ID: client if type(client) is int else None,
+               SOURCE: OPERATOR, ENGINE_FIELD: None, ACTION_FIELD: None}
+
+    def command(client_id, engine, action):
+        details.update({ENGINE_FIELD: engine, ACTION_FIELD: action})
+        record_event(ENGINE_EVENTS_TOPIC, details, kind=COMMAND)
+        return on_command(client_id, engine, action)
+
+    response = _handle_control_request(request, on_command=command)
+    if details[ENGINE_FIELD] is None:
+        record_event(ENGINE_EVENTS_TOPIC, details, kind=COMMAND)
+    record_event(ENGINE_EVENTS_TOPIC, {**details, **json.loads(response)}, kind=RESULT)
+    return response
 
 
 def reject_unimplemented(client_id, engine, action):

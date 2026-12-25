@@ -169,7 +169,7 @@ class BridgeTestCase(unittest.TestCase):
         self.partition = "foxglove_test_" + uuid.uuid4().hex
         self.url = f"ws://127.0.0.1:{port}"
         self.bridge_env = dict(os.environ, WAMV_PORT=str(port), GZ_IP="127.0.0.1",
-                               GZ_PARTITION=self.partition)
+                               GZ_PARTITION=self.partition, WAMV_RECORD_DISABLE="1")
         self.start_bridge()
         self.ws = self.connect_bridge()
 

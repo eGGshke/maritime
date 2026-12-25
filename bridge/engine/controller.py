@@ -1,3 +1,6 @@
+from bridge.recording import (ENGINE_EVENTS_TOPIC, INTERNAL, SOURCE, SYSTEM, ENGINE, ACTION, REASON, SHUTDOWN, REASON_HEARTBEAT, REASON_WORLD_PAUSED, REASON_WORLD_STALE, COMMAND_ID, RESULT, REASON_START_UNKNOWN)
+from uuid import uuid4
+from bridge.recording.session import record_event
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from threading import Event, Lock, Thread
@@ -5,7 +8,7 @@ from time import monotonic, monotonic_ns
 
 from bridge.engine import (
     ACCEPTED, BUSY, ENGINES, INVALID, REJECTED,
-    STALE, START, STOP, UNKNOWN, HEARTBEAT_INTERVAL_S
+    STALE, START, STOP, UNKNOWN, HEARTBEAT_INTERVAL_S, RESULT_FIELD
 )
 from bridge.simulation import FRESH_FIELD, PAUSED_FIELD
 
@@ -23,6 +26,7 @@ class Phase(Enum):
 class EngineSession:
     phase: Phase = Phase.IDLE
     requested_changed_ns: int = field(default_factory=monotonic_ns)
+    internal_stop_id: str | None = None
 
     @property
     def requested_running(self):
@@ -64,13 +68,16 @@ class EngineController:
             session = self._engines[engine]
 
             if session.phase in (Phase.STARTING, Phase.ACTIVE):
-                if self._start_denial() is not None:
+                denial = self._start_denial()
+                if denial is not None:
+                    self._record_stop(engine, REASON_WORLD_STALE if denial == STALE else REASON_WORLD_PAUSED)
                     self._revoke(session)
 
             if session.phase is Phase.ACTIVE:
                 if self._transport.heartbeat(engine):
                     return
 
+                self._record_stop(engine, REASON_HEARTBEAT)
                 self._revoke(session)
 
         self.flush_stop(engine)
@@ -79,7 +86,9 @@ class EngineController:
         with self._lock:
             self._shutdown.set()
 
-            for session in self._engines.values():
+            for engine, session in self._engines.items():
+                if session.requested_running:
+                    self._record_stop(engine, SHUTDOWN)
                 self._revoke(session)
 
         for worker in self._workers:
@@ -109,6 +118,13 @@ class EngineController:
             return self._stop(engine)
 
         return INVALID
+
+    def _record_stop(self, engine, reason):
+        session = self._engines[engine]
+        if session.internal_stop_id is None:
+            session.internal_stop_id = str(uuid4())
+            record_event(ENGINE_EVENTS_TOPIC, {COMMAND_ID: session.internal_stop_id, SOURCE: SYSTEM,
+                                               ENGINE: engine, ACTION: STOP, REASON: reason}, kind=INTERNAL)
 
     @staticmethod
     def _revoke(session):
@@ -151,17 +167,20 @@ class EngineController:
         result = self._transport.start(engine)
 
         with self._lock:
-            if (
-                    session.phase is Phase.CANCELLED_START
-                    or self._shutdown.is_set()
-                    or self._start_denial() is not None
-            ):
+            denial = self._start_denial()
+            if session.phase is Phase.CANCELLED_START or self._shutdown.is_set() or denial is not None:
+                if self._shutdown.is_set():
+                    self._record_stop(engine, SHUTDOWN)
+                elif denial is not None:
+                    self._record_stop(engine, REASON_WORLD_STALE if denial == STALE else REASON_WORLD_PAUSED)
                 session.set_phase(Phase.STOP_PENDING)
                 return UNKNOWN if result == UNKNOWN else REJECTED
 
             if result == ACCEPTED:
                 session.set_phase(Phase.ACTIVE)
             else:
+                if result == UNKNOWN:
+                    self._record_stop(engine, REASON_START_UNKNOWN)
                 session.set_phase(Phase.STOP_PENDING if result == UNKNOWN else Phase.IDLE)
 
             return result
@@ -196,6 +215,11 @@ class EngineController:
         result = self._transport.stop(engine)
 
         with self._lock:
+            if session.internal_stop_id is not None:
+                record_event(ENGINE_EVENTS_TOPIC, {COMMAND_ID: session.internal_stop_id, SOURCE: SYSTEM,
+                                                   ENGINE: engine, ACTION: STOP, RESULT_FIELD: result}, kind=RESULT)
+                if result == ACCEPTED:
+                    session.internal_stop_id = None
             session.set_phase(Phase.IDLE if result == ACCEPTED else Phase.STOP_PENDING)
 
         return result

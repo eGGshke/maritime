@@ -1,6 +1,7 @@
 from time import monotonic_ns
 
 import foxglove
+from bridge.recording.session import record_event
 
 from bridge.environment import (
     EVENTS_SCHEMA, EVENTS_TOPIC,
@@ -25,7 +26,9 @@ class EnvironmentTelemetry:
         now_ns = self._clock_ns()
 
         if now_ns >= self._next_state_ns:
-            self._state_channel.log(self._controller.snapshot())
+            snapshot = self._controller.snapshot()
+            self._state_channel.log(snapshot)
+            record_event(STATE_TOPIC, snapshot)
             self._next_state_ns += STATE_PUBLISH_INTERVAL_NS
 
             if self._next_state_ns <= now_ns:

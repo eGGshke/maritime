@@ -7,3 +7,6 @@ __pycache__/
 /run/
 /test/
 *.log
+
+# Local integration runs; test sources and small fixtures remain versioned.
+/tests/fixtures/environment_runs/

@@ -4,16 +4,18 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from xml.etree.ElementTree import parse
 
-from bridge.environment import EAST_FIELD, NORTH_FIELD, WIND_VERTICAL_MPS
-from bridge.config import WIND_VECTOR_PATH, WIND_BASELINE_ERROR, WORLD_CONFIG_PATH
 
-from bridge.environment import CURRENT, LIGHT, WAVES, WIND
+from bridge.environment import (
+    CURRENT, LIGHT, WAVES, WIND, EAST_FIELD, NORTH_FIELD, WIND_VERTICAL_MPS, CURRENT_VERTICAL_MPS)
+
 from bridge.config import (
     CONFIG_FIELDS_ERROR, CONFIG_RANGE_ERROR, CONFIG_SECTIONS_ERROR,
     CONFIG_VALUE_ERROR, DIFFUSE_SCALE_MAX, DIFFUSE_SCALE_MIN,
     ENVIRONMENT_CONFIG_FIELDS, ENVIRONMENT_CONFIG_PATH,
     MAX_DIFFUSE_KEY, MAX_HEIGHT_KEY, MAX_MPS_KEY, MAX_PERIOD_KEY,
     MIN_DIFFUSE_KEY, MIN_HEIGHT_KEY, MIN_PERIOD_KEY, READ_BINARY_MODE,
+    WIND_VECTOR_PATH, WIND_BASELINE_ERROR, WORLD_CONFIG_PATH,
+    WAMV_MODEL_PATH, CURRENT_VECTOR_PATH, CURRENT_BASELINE_ERROR,
 )
 
 
@@ -83,24 +85,32 @@ def load_environment_limits(path=ENVIRONMENT_CONFIG_PATH):
         diffuse_max=config[LIGHT][MAX_DIFFUSE_KEY],
     )
 
-def load_wind_baseline(path=WORLD_CONFIG_PATH):
-    raw = parse(path).findtext(WIND_VECTOR_PATH)
+def _load_vector_baseline(path, vector_path, vertical_mps, error):
+    raw = parse(path).findtext(vector_path)
 
     if not raw:
-        raise ValueError(WIND_BASELINE_ERROR)
+        raise ValueError(error)
 
     try:
         east, north, vertical = map(float, raw.split())
     except ValueError as exc:
-        raise ValueError(WIND_BASELINE_ERROR) from exc
+        raise ValueError(error) from exc
 
     if not all(finite_number(value) for value in (east, north, vertical)):
-        raise ValueError(WIND_BASELINE_ERROR)
+        raise ValueError(error)
 
-    if vertical != WIND_VERTICAL_MPS:
-        raise ValueError(WIND_BASELINE_ERROR)
+    if vertical != vertical_mps:
+        raise ValueError(error)
 
     return {
         EAST_FIELD: east,
         NORTH_FIELD: north,
     }
+
+
+def load_wind_baseline(path=WORLD_CONFIG_PATH):
+    return _load_vector_baseline(path, WIND_VECTOR_PATH, WIND_VERTICAL_MPS, WIND_BASELINE_ERROR)
+
+
+def load_current_baseline(path=WAMV_MODEL_PATH):
+    return _load_vector_baseline(path, CURRENT_VECTOR_PATH, CURRENT_VERTICAL_MPS, CURRENT_BASELINE_ERROR)

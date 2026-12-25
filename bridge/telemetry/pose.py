@@ -2,6 +2,8 @@
 import math
 
 import foxglove
+from bridge.metrics import METRICS_TOPIC
+from bridge.recording.session import record_event
 
 from bridge.telemetry import (
     FOXGLOVE_POSE_TOPIC,
@@ -19,7 +21,7 @@ from bridge.telemetry import (
 last_pose_ns = None
 
 
-def on_pose(msg):
+def on_pose(msg, *, metrics=None, metrics_channel=None):
     global last_pose_ns
     stamp = msg.header.stamp
     ns = stamp.sec * NS_PER_SECOND + stamp.nsec
@@ -41,6 +43,14 @@ def on_pose(msg):
             YAW_FIELD: math.degrees(yaw),
         }
         foxglove.log(FOXGLOVE_POSE_TOPIC, data)
+        record_event(FOXGLOVE_POSE_TOPIC, data)
+        if metrics is not None:
+            measurement = metrics.update(ns / NS_PER_SECOND, (p.x, p.y, p.z), (q.x, q.y, q.z, q.w))
+            if metrics_channel is not None:
+                metrics_channel.log(measurement)
+            else:
+                foxglove.log(METRICS_TOPIC, measurement)
+            record_event(METRICS_TOPIC, measurement)
 
         if last_pose_ns is None:
             print(POSE_LABEL, data, flush=True)
