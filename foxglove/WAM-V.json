@@ -1,0 +1,269 @@
+{
+  "configById": {
+    "RawMessages!1730mqz": {
+      "topicPath": "/sim/state",
+      "defaultExpanded": false
+    },
+    "Tab!1c0srn1": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "Engine",
+          "layout": {
+            "first": {
+              "first": "Plot!3arqaya",
+              "second": {
+                "first": "RawMessages!2isj62s",
+                "second": {
+                  "first": "CallService!403s4yt",
+                  "second": "CallService!23j897m",
+                  "direction": "row"
+                },
+                "direction": "row",
+                "splitPercentage": 51.07270560190702
+              },
+              "direction": "row",
+              "splitPercentage": 34.504293520686964
+            },
+            "second": {
+              "first": "Plot!4imduny",
+              "second": {
+                "first": "RawMessages!2rqwgfx",
+                "second": {
+                  "first": "CallService!2h2idv3",
+                  "second": "CallService!1mbq9fa",
+                  "direction": "row"
+                },
+                "direction": "row",
+                "splitPercentage": 51.042287075640246
+              },
+              "direction": "row",
+              "splitPercentage": 34.46526151444184
+            },
+            "direction": "column"
+          }
+        }
+      ]
+    },
+    "Plot!3arqaya": {
+      "foxglovePanelTitle": "Left Engine — rad/s",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/engine/left/state.omega_rad_s",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "d1dce2b8-1482-4d99-abaf-62f2df2bd94d"
+        }
+      ]
+    },
+    "RawMessages!2isj62s": {
+      "topicPath": "/wamv/engine/left/state",
+      "defaultExpanded": false
+    },
+    "CallService!403s4yt": {
+      "requestPayload": "{\n  \"engine\": \"left\",\n  \"action\": \"stop\"\n}",
+      "layout": "vertical",
+      "timeoutSeconds": 10,
+      "serviceName": "/wamv/engine/control",
+      "foxglovePanelTitle": "Left start",
+      "buttonText": "Left stop",
+      "buttonColor": "#5c0623"
+    },
+    "CallService!23j897m": {
+      "requestPayload": "{\n  \"engine\": \"left\",\n  \"action\": \"start\"\n}",
+      "layout": "horizontal",
+      "timeoutSeconds": 10,
+      "serviceName": "/wamv/engine/control",
+      "editingMode": true,
+      "buttonText": "Left start",
+      "buttonColor": "#0c4915"
+    },
+    "Plot!4imduny": {
+      "foxglovePanelTitle": "Right Engine — rad/s",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/engine/right/state.omega_rad_s",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "e692b4cc-c04f-4130-88d6-8073364a0bf4"
+        }
+      ]
+    },
+    "RawMessages!2rqwgfx": {
+      "topicPath": "/wamv/engine/right/state",
+      "defaultExpanded": false
+    },
+    "CallService!2h2idv3": {
+      "requestPayload": "{\n  \"engine\": \"right\",\n  \"action\": \"stop\"\n}",
+      "layout": "vertical",
+      "timeoutSeconds": 10,
+      "serviceName": "/wamv/engine/control",
+      "foxglovePanelTitle": "Right stop",
+      "buttonText": "Right stop",
+      "buttonColor": "#5c0623"
+    },
+    "CallService!1mbq9fa": {
+      "requestPayload": "{\"engine\":\"right\",\"action\":\"start\"}",
+      "layout": "vertical",
+      "timeoutSeconds": 10,
+      "foxglovePanelTitle": "Запустить Правый двигатель",
+      "serviceName": "/wamv/engine/control",
+      "buttonText": "Right start",
+      "buttonColor": "#095113"
+    },
+    "Plot!3ki44kf": {
+      "foxglovePanelTitle": "Position Y (m)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/pose.y_m",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "74c65e1f-353b-47a5-9284-75bd111659a3"
+        }
+      ]
+    },
+    "Plot!1essket": {
+      "foxglovePanelTitle": "Position Z (m)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/pose.z_m",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "89187378-bbc7-4219-afe7-8252b05c87be"
+        }
+      ]
+    },
+    "Plot!b6exr5": {
+      "foxglovePanelTitle": "Position X (m)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/pose.x_m",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "e98115d3-6bca-46d2-9ce2-380902c3402e"
+        }
+      ]
+    },
+    "Plot!3pdn2ur": {
+      "foxglovePanelTitle": "Yaw (deg)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/pose.yaw_deg",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "b6d4b7e5-5ebb-49e7-8548-539243c2c977"
+        }
+      ]
+    },
+    "Plot!318n1s5": {
+      "foxglovePanelTitle": "Power (W)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/battery.power_w",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "24a631b0-52e3-4915-95ef-8b3f6eebc68c"
+        }
+      ]
+    },
+    "Plot!agfmnc": {
+      "foxglovePanelTitle": "Voltage (V)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/battery.voltage_v",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "bd88df6b-1940-45f9-9186-4ae0ecae930b"
+        }
+      ]
+    },
+    "Plot!2te2smz": {
+      "foxglovePanelTitle": "Current (A)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/battery.current_a",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "a23ec1f4-ec1c-49d5-a5d6-3eaa85815586"
+        }
+      ]
+    },
+    "Plot!11abbar": {
+      "foxglovePanelTitle": "Battery (%)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/battery.soc_pct",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "e3edd8dd-9c70-4c3b-9f69-447eeb9feb4e"
+        }
+      ]
+    },
+    "Tab!3lls12y": {
+      "activeTabIdx": 1,
+      "tabs": [
+        {
+          "title": "Simulation",
+          "layout": "RawMessages!1730mqz"
+        },
+        {
+          "title": "Engine",
+          "layout": "Tab!1c0srn1"
+        },
+        {
+          "title": "Movement",
+          "layout": {
+            "first": {
+              "first": "Plot!3ki44kf",
+              "second": "Plot!1essket",
+              "direction": "column"
+            },
+            "second": {
+              "first": "Plot!b6exr5",
+              "second": "Plot!3pdn2ur",
+              "direction": "column"
+            },
+            "direction": "row"
+          }
+        },
+        {
+          "title": "Battery",
+          "layout": {
+            "first": {
+              "first": "Plot!318n1s5",
+              "second": "Plot!agfmnc",
+              "direction": "row"
+            },
+            "second": {
+              "first": "Plot!2te2smz",
+              "second": "Plot!11abbar",
+              "direction": "row"
+            },
+            "direction": "column"
+          }
+        }
+      ]
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {
+    "3cf5b837-26b3-4e73-9a9f-d40968f3cbc4": {
+      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/wamv/pose\"];\nexport const output = \"/foxglove_script/wamv_motion\";\n\ntype Pose = {\n  sim_s: number;\n  x_m: number;\n  y_m: number;\n  z_m: number;\n  yaw_deg: number;\n};\n\ntype Motion = {\n  speed_xy_mps: number;\n  speed_z_mps: number;\n  yaw_rate_dps: number;\n};\n\nlet previous: Pose | undefined;\n\nexport default function script(event: Input<\"/wamv/pose\">): Motion | undefined {\n  // Мост передаёт JSON без описания полей. Проверяем данные перед расчётом.\n  const pose = event.message as unknown as Pose;\n  if (![pose.sim_s, pose.x_m, pose.y_m, pose.z_m, pose.yaw_deg].every(Number.isFinite)) {\n    previous = undefined;\n    return;\n  }\n\n  const prev = previous;\n  previous = pose;\n  if (!prev) return;\n\n  // Используем секунды Gazebo. После сброса времени или разрыва начинаем новую пару.\n  const dt = pose.sim_s - prev.sim_s;\n  if (dt <= 0 || dt > 0.5) return;\n\n  const dx = pose.x_m - prev.x_m;\n  const dy = pose.y_m - prev.y_m;\n  // При переходе через ±180° выбираем кратчайший поворот.\n  const dyaw = ((pose.yaw_deg - prev.yaw_deg + 540) % 360) - 180;\n  return {\n    speed_xy_mps: Math.hypot(dx, dy) / dt,\n    speed_z_mps: (pose.z_m - prev.z_m) / dt,\n    yaw_rate_dps: dyaw / dt,\n  };\n}\n",
+      "name": "WAM-V · Скорости"
+    }
+  },
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": "Tab!3lls12y"
+}
