@@ -12,14 +12,14 @@ public:
     using Clock     = std::chrono::steady_clock;
     using TimePoint = Clock::time_point;
 
-    explicit Motor(int thrustN);
+    explicit Motor(double thrustN);
 
     bool Start(TimePoint now);
     void Stop();
     void Heartbeat(TimePoint now);
 
-    std::optional<int> TakeCommand(TimePoint now);
-    void Published(int thrust, bool success, TimePoint now);
+    std::optional<double> TakeCommand(TimePoint now);
+    void Published(double thrust, bool success, TimePoint now);
 
 private:
     enum class State
@@ -35,7 +35,7 @@ private:
 
     static constexpr auto kRetryInterval = std::chrono::milliseconds(50);
 
-    const int thrustN;
+    double thrustN;
     State state{State::StopPending};
 
     TimePoint received{};

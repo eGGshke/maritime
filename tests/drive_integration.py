@@ -14,7 +14,7 @@ from tests import (
     LEFT,
     MAIN_MODULE,
     OFF,
-    ON,
+    configured_thrusts,
     PARTITION_ENV,
     PARTITION_PREFIX,
     POLL_INTERVAL,
@@ -36,6 +36,7 @@ from tests.battery_integration import process
 
 class DriveIntegrationTest(unittest.TestCase):
     def test_drive(self):
+        left_on, right_on = configured_thrusts()
         os.environ[PARTITION_ENV] = (
                 PARTITION_PREFIX + uuid.uuid4().hex
         )
@@ -181,16 +182,16 @@ class DriveIntegrationTest(unittest.TestCase):
                 expect((OFF, OFF))
 
                 control(LEFT, True)
-                expect((ON, OFF))
+                expect((left_on, OFF))
 
                 control(LEFT, True)
-                expect((ON, OFF))
+                expect((left_on, OFF))
 
                 control(RIGHT, True)
-                expect((ON, ON))
+                expect((left_on, right_on))
 
                 control(LEFT, False)
-                expect((OFF, ON))
+                expect((OFF, right_on))
 
                 control(RIGHT, False)
                 expect((OFF, OFF))
@@ -198,21 +199,21 @@ class DriveIntegrationTest(unittest.TestCase):
                 # Независимый watchdog
                 control(LEFT, True)
                 control(RIGHT, True)
-                expect((ON, ON))
+                expect((left_on, right_on))
 
                 with mutex:
                     enabled.discard(LEFT)
 
-                expect((OFF, ON), WATCHDOG_TIMEOUT)
+                expect((OFF, right_on), WATCHDOG_TIMEOUT)
 
                 # Heartbeat не запускает двигатель заново
                 with mutex:
                     enabled.add(LEFT)
 
-                expect((OFF, ON))
+                expect((OFF, right_on))
 
                 control(LEFT, True)
-                expect((ON, ON))
+                expect((left_on, right_on))
 
                 # Пауза останавливает оба двигателя
                 set_paused(True)
@@ -225,7 +226,7 @@ class DriveIntegrationTest(unittest.TestCase):
                 expect((OFF, OFF))
 
                 control(LEFT, True)
-                expect((ON, OFF))
+                expect((left_on, OFF))
 
                 control(LEFT, False)
                 control(RIGHT, False)

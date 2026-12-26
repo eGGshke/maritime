@@ -91,6 +91,12 @@ install(DIRECTORY
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(DriveConfigTest ../tests/DriveConfigTest.cc src/Motor.cc)
+    target_include_directories(DriveConfigTest PRIVATE src)
+    target_compile_features(DriveConfigTest PRIVATE cxx_std_17)
+    target_link_libraries(DriveConfigTest PRIVATE sdformat14::sdformat14)
+    add_test(NAME DriveConfigTest COMMAND DriveConfigTest)
+
     add_executable(WavefieldTest ../tests/WavefieldTest.cc)
     target_include_directories(WavefieldTest PRIVATE src)
     target_link_libraries(WavefieldTest PRIVATE Waves)

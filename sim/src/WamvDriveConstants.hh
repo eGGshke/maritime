@@ -7,7 +7,7 @@ namespace maritime::drive
 {
 
 inline constexpr std::size_t kEngineCount = 2;
-inline constexpr int kEngineThrustN       = 40;
+inline constexpr std::array<const char *, kEngineCount> kThrustFields{"left_thrust_n", "right_thrust_n"};
 
 struct EngineTopics
 {
@@ -27,6 +27,7 @@ inline constexpr char kRejected[] = "rejected";
 inline constexpr char kBusy[]     = "busy";
 
 inline constexpr char kRegistrationFailed[] = "WamvDrive: registration failed";
+inline constexpr char kConfigurationError[] = "WamvDrive: left_thrust_n and right_thrust_n must be finite and positive";
 
 inline constexpr char kPublicationFailed[] = "WamvDrive: thrust publication failed, engine=";
 } // namespace maritime::drive

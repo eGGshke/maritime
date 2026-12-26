@@ -8,8 +8,9 @@ import unittest
 
 from websockets.sync.client import connect
 
-from tests import (ACCEPTED, GAZEBO_COMMAND, LEFT, MAIN_MODULE, OFF, ON, REJECTED, RIGHT,
-                   STARTUP_TIMEOUT, STATE_TIMEOUT, WATCHDOG_TIMEOUT, WORLD_CONTROL, WORLD_ENV)
+from tests import (ACCEPTED, GAZEBO_COMMAND, LEFT, MAIN_MODULE, OFF, REJECTED, RIGHT,
+                   STARTUP_TIMEOUT, STATE_TIMEOUT, WATCHDOG_TIMEOUT, WORLD_CONTROL, WORLD_ENV,
+                   configured_thrusts)
 from tests.foxglove_bridge import BridgeTestCase, FoxgloveTestClient, PROTOCOL, ROOT, stop_process
 from tests.gazebo_probe import GazeboProbe
 
@@ -93,6 +94,7 @@ INVALID_PAYLOADS = (
 
 class EngineStand(BridgeTestCase):
     def setUp(self):
+        self.on_thrusts = configured_thrusts()
         super().setUp()
         server = subprocess.Popen([*GAZEBO_COMMAND, self.prepare_world()], cwd=ROOT,
                                   env=self.bridge_env, start_new_session=True)
@@ -124,10 +126,10 @@ class EngineStand(BridgeTestCase):
         return row.get(FRESH) is True and row.get(PAUSED) is False
 
     @staticmethod
-    def matches(row, running, allow_missing_thrust=False):
+    def matches(row, running, on_thrust, allow_missing_thrust=False):
         omega = row.get(OMEGA)
         thrust = row.get(THRUST)
-        thrust_matches = thrust == (ON if running else OFF) or (allow_missing_thrust and not running and thrust is None)
+        thrust_matches = thrust == (on_thrust if running else OFF) or (allow_missing_thrust and not running and thrust is None)
         return (row.get(FRESH) is True
                 and row.get(REQUESTED) is running
                 and row.get(ACTUAL) is running
@@ -146,8 +148,8 @@ class EngineStand(BridgeTestCase):
         def confirmed():
             return self.world_ready(observer) and all(
                 observer.versions.get(topic, 0) > before[topic]
-                and self.matches(observer.samples.get(topic, {}), running, allow_missing_thrust)
-                for topic, running in zip(ENGINE_TOPICS, expected)
+                and self.matches(observer.samples.get(topic, {}), running, on_thrust, allow_missing_thrust)
+                for topic, running, on_thrust in zip(ENGINE_TOPICS, expected, self.on_thrusts)
             )
 
         try:
@@ -166,8 +168,8 @@ class EngineStand(BridgeTestCase):
             except TimeoutError:
                 break
             self.assertTrue(self.world_ready(observer), HOLD_ERROR.format(observer.samples))
-            for topic, running in zip(ENGINE_TOPICS, expected):
-                self.assertTrue(self.matches(observer.samples.get(topic, {}), running, allow_missing_thrust),
+            for topic, running, on_thrust in zip(ENGINE_TOPICS, expected, self.on_thrusts):
+                self.assertTrue(self.matches(observer.samples.get(topic, {}), running, on_thrust, allow_missing_thrust),
                                 HOLD_ERROR.format(observer.samples))
         for topic in topics:
             self.assertGreater(observer.versions.get(topic, 0), before[topic], HOLD_TELEMETRY_ERROR.format(topic))
@@ -206,15 +208,13 @@ class EngineStand(BridgeTestCase):
         self.command(RIGHT, False)
         self.expect(IDLE, before)
 
-    @staticmethod
-    def raw_thrust_matches(snapshot, expected):
-        return all(sample is not None and sample.value == (ON if running else OFF)
-                   for sample, running in zip(snapshot.thrust, expected))
+    def raw_thrust_matches(self, snapshot, expected):
+        return all(sample is not None and sample.value == (on_thrust if running else OFF)
+                   for sample, running, on_thrust in zip(snapshot.thrust, expected, self.on_thrusts))
 
-    @classmethod
-    def raw_running_matches(cls, snapshot, expected):
+    def raw_running_matches(self, snapshot, expected):
         now = time.monotonic_ns()
-        return (cls.raw_thrust_matches(snapshot, expected)
+        return (self.raw_thrust_matches(snapshot, expected)
                 and snapshot.paused is not None and snapshot.paused.value is False
                 and now - snapshot.paused.received_ns <= PROBE_FRESH_NS
                 and all(sample is not None and now - sample.received_ns <= PROBE_FRESH_NS

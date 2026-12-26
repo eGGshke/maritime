@@ -312,7 +312,8 @@
       filename="gz-sim-wind-effects-system"
       name="gz::sim::systems::WindEffects">
 
-      <force_approximation_scaling_factor>1.0</force_approximation_scaling_factor>
+      <!-- Reduce artificial air drag while keeping wind commands active. -->
+      <force_approximation_scaling_factor>0.05</force_approximation_scaling_factor>
 
       <horizontal>
         <magnitude>

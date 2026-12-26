@@ -1,7 +1,18 @@
+from pathlib import Path
+from xml.etree.ElementTree import parse
+
 MAIN_MODULE = "__main__"
 
 LEFT, RIGHT = 0, 1
-ON, OFF = 40, 0
+OFF = 0.0
+WAMV_MODEL = Path(__file__).resolve().parents[1] / "sim/models/wam-v/model.sdf"
+DRIVE_PLUGIN = 'model/plugin[@name="maritime::WamvDrive"]'
+ENGINE_THRUST_FIELDS = ("left_thrust_n", "right_thrust_n")
+
+
+def configured_thrusts():
+    plugin = parse(WAMV_MODEL).find(DRIVE_PLUGIN)
+    return tuple(float(plugin.findtext(field)) for field in ENGINE_THRUST_FIELDS)
 
 ACCEPTED = "accepted"
 REJECTED = "rejected"

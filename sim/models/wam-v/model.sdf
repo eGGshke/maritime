@@ -278,7 +278,11 @@
     <rated_power_w>750</rated_power_w>
   </plugin>
 
-  <plugin filename="libWamvDrive.dylib" name="maritime::WamvDrive"/>
+  <!-- Forward thrust per engine, N. A stop command always publishes zero. -->
+  <plugin filename="libWamvDrive.dylib" name="maritime::WamvDrive">
+    <left_thrust_n>60.0</left_thrust_n>
+    <right_thrust_n>60.0</right_thrust_n>
+  </plugin>
 
   <!-- Left thruster -->
   <plugin
@@ -364,14 +368,14 @@
     <yDotV>0.0</yDotV>
     <nDotR>0.0</nDotR>
     <xU>-51.3</xU>
-    <xAbsU>-72.4</xAbsU>
+    <xUabsU>-72.4</xUabsU>
     <yV>-40.0</yV>
-    <yAbsV>0.0</yAbsV>
+    <yVabsV>0.0</yVabsV>
     <zW>-500.0</zW>
     <kP>-50.0</kP>
     <mQ>-50.0</mQ>
     <nR>-400.0</nR>
-    <nAbsR>0.0</nAbsR>
+    <nRabsR>0.0</nRabsR>
   </plugin>
 
   <plugin

@@ -3,7 +3,7 @@
 namespace maritime
 {
 
-Motor::Motor(int thrustN) : thrustN(thrustN)
+Motor::Motor(double thrustN) : thrustN(thrustN)
 {
 }
 
@@ -50,7 +50,7 @@ void Motor::Heartbeat(TimePoint now)
     }
 }
 
-std::optional<int> Motor::TakeCommand(TimePoint now)
+std::optional<double> Motor::TakeCommand(TimePoint now)
 {
     Expire(now);
 
@@ -59,10 +59,10 @@ std::optional<int> Motor::TakeCommand(TimePoint now)
 
     dirty = false;
 
-    return state == State::Active ? thrustN : 0;
+    return state == State::Active ? thrustN : 0.0;
 }
 
-void Motor::Published(int thrust, bool success, TimePoint now)
+void Motor::Published(double thrust, bool success, TimePoint now)
 {
     if (!success)
     {

@@ -1,4 +1,5 @@
 #include "Motor.hh"
+#include "WamvDriveConfig.hh"
 #include "WamvDriveConstants.hh"
 
 #include <array>
@@ -21,11 +22,23 @@ namespace maritime
 using namespace std::chrono_literals;
 using Clock = std::chrono::steady_clock;
 
-class WamvDrive final : public gz::sim::System, public gz::sim::ISystemPreUpdate
+class WamvDrive final : public gz::sim::System, public gz::sim::ISystemConfigure, public gz::sim::ISystemPreUpdate
 {
 public:
-    WamvDrive()
+    void Configure(const gz::sim::Entity &, const std::shared_ptr<const sdf::Element> &sdf,
+                   gz::sim::EntityComponentManager &, gz::sim::EventManager &) override
     {
+        const auto thrusts = drive::ReadThrusts(*sdf);
+        if (!thrusts)
+        {
+            gzerr << drive::kConfigurationError << std::endl;
+            return;
+        }
+
+        // Complete motor configuration before exposing the control services.
+        for (std::size_t i = 0; i < motors.size(); ++i)
+            motors[i] = Motor{(*thrusts)[i]};
+
         bool ok = true;
 
         for (std::size_t i = 0; i < drive::kEngineCount; ++i)
@@ -42,7 +55,7 @@ public:
 
     void PublishMotor(std::size_t i)
     {
-        std::optional<int> command;
+        std::optional<double> command;
 
         {
             std::lock_guard<std::mutex> lock(mutex);
@@ -141,8 +154,7 @@ private:
 
     std::mutex mutex;
 
-    std::array<Motor, drive::kEngineCount> motors{Motor{drive::kEngineThrustN},
-                                                  Motor{drive::kEngineThrustN}};
+    std::array<Motor, drive::kEngineCount> motors{Motor{0.0}, Motor{0.0}};
 
     std::array<gz::transport::Node::Publisher, drive::kEngineCount> publishers;
 
@@ -153,4 +165,4 @@ private:
 };
 } // namespace maritime
 
-GZ_ADD_PLUGIN(maritime::WamvDrive, gz::sim::System, gz::sim::ISystemPreUpdate);
+GZ_ADD_PLUGIN(maritime::WamvDrive, gz::sim::System, gz::sim::ISystemConfigure, gz::sim::ISystemPreUpdate);
