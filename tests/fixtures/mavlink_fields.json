@@ -1,0 +1,265 @@
+{
+  "AHRS": [
+    "accel_weight",
+    "error_rp",
+    "error_yaw",
+    "omegaIx",
+    "omegaIy",
+    "omegaIz",
+    "renorm_val"
+  ],
+  "AHRS2": [
+    "altitude",
+    "lat",
+    "lng",
+    "pitch",
+    "roll",
+    "yaw"
+  ],
+  "ATTITUDE": [
+    "pitch",
+    "pitchspeed",
+    "roll",
+    "rollspeed",
+    "time_boot_ms",
+    "yaw",
+    "yawspeed"
+  ],
+  "AUTOPILOT_VERSION": [
+    "board_version",
+    "capabilities",
+    "flight_custom_version",
+    "flight_sw_version",
+    "middleware_custom_version",
+    "middleware_sw_version",
+    "os_custom_version",
+    "os_sw_version",
+    "product_id",
+    "uid",
+    "uid2",
+    "vendor_id"
+  ],
+  "EKF_STATUS_REPORT": [
+    "airspeed_variance",
+    "compass_variance",
+    "flags",
+    "pos_horiz_variance",
+    "pos_vert_variance",
+    "terrain_alt_variance",
+    "velocity_variance"
+  ],
+  "GLOBAL_POSITION_INT": [
+    "alt",
+    "hdg",
+    "lat",
+    "lon",
+    "relative_alt",
+    "time_boot_ms",
+    "vx",
+    "vy",
+    "vz"
+  ],
+  "GPS_GLOBAL_ORIGIN": [
+    "altitude",
+    "latitude",
+    "longitude",
+    "time_usec"
+  ],
+  "GPS_RAW_INT": [
+    "alt",
+    "alt_ellipsoid",
+    "cog",
+    "eph",
+    "epv",
+    "fix_type",
+    "h_acc",
+    "hdg_acc",
+    "lat",
+    "lon",
+    "satellites_visible",
+    "time_usec",
+    "v_acc",
+    "vel",
+    "vel_acc",
+    "yaw"
+  ],
+  "HEARTBEAT": [
+    "autopilot",
+    "base_mode",
+    "custom_mode",
+    "mavlink_version",
+    "system_status",
+    "type"
+  ],
+  "HOME_POSITION": [
+    "altitude",
+    "approach_x",
+    "approach_y",
+    "approach_z",
+    "latitude",
+    "longitude",
+    "q",
+    "time_usec",
+    "x",
+    "y",
+    "z"
+  ],
+  "LOCAL_POSITION_NED": [
+    "time_boot_ms",
+    "vx",
+    "vy",
+    "vz",
+    "x",
+    "y",
+    "z"
+  ],
+  "MEMINFO": [
+    "brkval",
+    "freemem",
+    "freemem32"
+  ],
+  "MISSION_CURRENT": [
+    "mission_mode",
+    "mission_state",
+    "seq",
+    "total"
+  ],
+  "PARAM_VALUE": [
+    "param_count",
+    "param_id",
+    "param_index",
+    "param_type",
+    "param_value"
+  ],
+  "POWER_STATUS": [
+    "Vcc",
+    "Vservo",
+    "flags"
+  ],
+  "RAW_IMU": [
+    "id",
+    "temperature",
+    "time_usec",
+    "xacc",
+    "xgyro",
+    "xmag",
+    "yacc",
+    "ygyro",
+    "ymag",
+    "zacc",
+    "zgyro",
+    "zmag"
+  ],
+  "RC_CHANNELS": [
+    "chan10_raw",
+    "chan11_raw",
+    "chan12_raw",
+    "chan13_raw",
+    "chan14_raw",
+    "chan15_raw",
+    "chan16_raw",
+    "chan17_raw",
+    "chan18_raw",
+    "chan1_raw",
+    "chan2_raw",
+    "chan3_raw",
+    "chan4_raw",
+    "chan5_raw",
+    "chan6_raw",
+    "chan7_raw",
+    "chan8_raw",
+    "chan9_raw",
+    "chancount",
+    "rssi",
+    "time_boot_ms"
+  ],
+  "RC_CHANNELS_SCALED": [
+    "chan1_scaled",
+    "chan2_scaled",
+    "chan3_scaled",
+    "chan4_scaled",
+    "chan5_scaled",
+    "chan6_scaled",
+    "chan7_scaled",
+    "chan8_scaled",
+    "port",
+    "rssi",
+    "time_boot_ms"
+  ],
+  "SCALED_PRESSURE": [
+    "press_abs",
+    "press_diff",
+    "temperature",
+    "temperature_press_diff",
+    "time_boot_ms"
+  ],
+  "SERVO_OUTPUT_RAW": [
+    "port",
+    "servo10_raw",
+    "servo11_raw",
+    "servo12_raw",
+    "servo13_raw",
+    "servo14_raw",
+    "servo15_raw",
+    "servo16_raw",
+    "servo1_raw",
+    "servo2_raw",
+    "servo3_raw",
+    "servo4_raw",
+    "servo5_raw",
+    "servo6_raw",
+    "servo7_raw",
+    "servo8_raw",
+    "servo9_raw",
+    "time_usec"
+  ],
+  "STATUSTEXT": [
+    "chunk_seq",
+    "id",
+    "severity",
+    "text"
+  ],
+  "SYSTEM_TIME": [
+    "time_boot_ms",
+    "time_unix_usec"
+  ],
+  "SYS_STATUS": [
+    "battery_remaining",
+    "current_battery",
+    "drop_rate_comm",
+    "errors_comm",
+    "errors_count1",
+    "errors_count2",
+    "errors_count3",
+    "errors_count4",
+    "load",
+    "onboard_control_sensors_enabled",
+    "onboard_control_sensors_enabled_extended",
+    "onboard_control_sensors_health",
+    "onboard_control_sensors_health_extended",
+    "onboard_control_sensors_present",
+    "onboard_control_sensors_present_extended",
+    "voltage_battery"
+  ],
+  "TIMESYNC": [
+    "tc1",
+    "ts1"
+  ],
+  "VFR_HUD": [
+    "airspeed",
+    "alt",
+    "climb",
+    "groundspeed",
+    "heading",
+    "throttle"
+  ],
+  "VIBRATION": [
+    "clipping_0",
+    "clipping_1",
+    "clipping_2",
+    "time_usec",
+    "vibration_x",
+    "vibration_y",
+    "vibration_z"
+  ]
+}

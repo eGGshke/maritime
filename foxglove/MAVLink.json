@@ -1,0 +1,1060 @@
+{
+  "configById": {
+    "RawMessages!b8b315ffaa94": {
+      "topicPath": "/mavlink/HEARTBEAT",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Состояние автопилота · HEARTBEAT"
+    },
+    "RawMessages!1cc1bf5a329b": {
+      "topicPath": "/mavlink/SYS_STATUS",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Системное состояние · SYS_STATUS"
+    },
+    "RawMessages!904fec103892": {
+      "topicPath": "/mavlink/STATUSTEXT",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Сообщения автопилота · STATUSTEXT"
+    },
+    "RawMessages!8aebe59fcbf1": {
+      "topicPath": "/mavlink/MISSION_CURRENT",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Текущая миссия · MISSION_CURRENT"
+    },
+    "Plot!dc5ea49c411e": {
+      "foxglovePanelTitle": "Скорость, м/с",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/VFR_HUD.groundspeed",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "e5613658-bb4c-4c03-a093-9de9b4752371"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/VFR_HUD.airspeed",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "9a4aaef1-878b-41da-975e-965e1569f0b7"
+        }
+      ]
+    },
+    "Plot!59f24260b263": {
+      "foxglovePanelTitle": "Курс, °",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/VFR_HUD.heading",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "3e54c04d-fd73-4186-8064-0892502ea45d"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GLOBAL_POSITION_INT.heading_deg",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "87c52aee-608b-4757-aea0-81ef42ce728e"
+        }
+      ]
+    },
+    "Plot!cdc305d16eca": {
+      "foxglovePanelTitle": "Высота, м",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GLOBAL_POSITION_INT.altitude_m",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "8baf41b6-ad7e-4daf-934c-3c1449f360ef"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GLOBAL_POSITION_INT.relative_altitude_m",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "76ed147f-950b-45bf-b0b2-bf715df715ee"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/VFR_HUD.alt",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "51543994-4110-484b-aeb1-666dd4817f1f"
+        }
+      ]
+    },
+    "RawMessages!9e954daa71c1": {
+      "topicPath": "/mavlink/GLOBAL_POSITION_INT",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Глобальное положение · GLOBAL_POSITION_INT"
+    },
+    "RawMessages!133f500ab83b": {
+      "topicPath": "/mavlink/VFR_HUD",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Навигационные параметры · VFR_HUD"
+    },
+    "Plot!13a25ef7ee4f": {
+      "foxglovePanelTitle": "Вертикальная скорость и скорость снижения, м/с",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/VFR_HUD.climb",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "7811f082-4f71-4cc4-9c3f-c1715742c79b"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GLOBAL_POSITION_INT.down_mps",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "a92c7d72-d5fe-44d9-a4c5-5e63d8d225af"
+        }
+      ]
+    },
+    "RawMessages!a90e33455e7e": {
+      "topicPath": "/mavlink/GPS_RAW_INT",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Приёмник GNSS · GPS_RAW_INT"
+    },
+    "Plot!b789465e8cb5": {
+      "foxglovePanelTitle": "Широта, °",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GPS_RAW_INT.latitude_deg",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "64292499-4376-499a-afde-529dfd22f7dc"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GLOBAL_POSITION_INT.latitude_deg",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "75daae9b-1610-4e85-84d3-5da18e6ebea4"
+        }
+      ]
+    },
+    "Plot!3ee608a70bce": {
+      "foxglovePanelTitle": "Долгота, °",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GPS_RAW_INT.longitude_deg",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "1239ff7e-8151-4edf-b92f-0f94974d5cd4"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GLOBAL_POSITION_INT.longitude_deg",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "c480b9ca-cb30-4750-bc55-523094324a5f"
+        }
+      ]
+    },
+    "Plot!3a107e9d7876": {
+      "foxglovePanelTitle": "Число видимых спутников",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GPS_RAW_INT.satellites_visible",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "1e16cc31-10c4-4fdb-94bd-7573fadbe608"
+        }
+      ]
+    },
+    "Plot!db0d3f568762": {
+      "foxglovePanelTitle": "Тип GPS-фиксации",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GPS_RAW_INT.fix_type",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "3e8c6e86-98b1-4d4e-a68d-17629b6e35ca"
+        }
+      ]
+    },
+    "Plot!4c96a545c4c9": {
+      "foxglovePanelTitle": "HDOP / VDOP",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GPS_RAW_INT.hdop",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "af78946c-c39b-41f5-b8fe-69f427292a95"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GPS_RAW_INT.vdop",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "3779d165-3b69-4f0c-b664-6993354fa68e"
+        }
+      ]
+    },
+    "Plot!16230a4ddc09": {
+      "foxglovePanelTitle": "Крен, дифферент, рыскание, °",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/ATTITUDE.roll_deg",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "e8874ee8-63be-4f22-92fa-c94b571b1edd"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/ATTITUDE.pitch_deg",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "57578bd6-bf8c-430f-8a0c-6df8d34e75ca"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/ATTITUDE.yaw_deg",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "12989a72-8909-4766-adb9-aa559acd9837"
+        }
+      ]
+    },
+    "Plot!888e802bd0f7": {
+      "foxglovePanelTitle": "Угловые скорости, рад/с",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/ATTITUDE.rollspeed",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "409892d5-0a36-4968-9cc7-34309391c142"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/ATTITUDE.pitchspeed",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "f6305490-cd0c-4e52-b063-ba7268d6ce31"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/ATTITUDE.yawspeed",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "749c06d1-efed-4495-84d9-ad8f3ebfe9db"
+        }
+      ]
+    },
+    "RawMessages!8e58910b622f": {
+      "topicPath": "/mavlink/ATTITUDE",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Ориентация · ATTITUDE"
+    },
+    "RawMessages!663a81094503": {
+      "topicPath": "/mavlink/AHRS2",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Резервная оценка ориентации · AHRS2"
+    },
+    "RawMessages!31aa3d81cfb8": {
+      "topicPath": "/mavlink/AHRS",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Диагностика AHRS · AHRS"
+    },
+    "Plot!ea68aef1b27a": {
+      "foxglovePanelTitle": "Координаты N/E/D, м (D — вниз)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/LOCAL_POSITION_NED.x",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "7a770b1a-915a-4293-b007-7c3d0d0a990f"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/LOCAL_POSITION_NED.y",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "e1c9c2f8-1f7e-451b-a872-2cd6a0bd7cc4"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/LOCAL_POSITION_NED.z",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "9cd78747-846b-4522-8dfe-39a4e9dd459e"
+        }
+      ]
+    },
+    "Plot!e04cc61456a3": {
+      "foxglovePanelTitle": "Скорости N/E/D, м/с",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/LOCAL_POSITION_NED.vx",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "c862614a-f0a0-4a62-a881-860baed11725"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/LOCAL_POSITION_NED.vy",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "be990f18-713d-4187-84c4-356f1aadc132"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/LOCAL_POSITION_NED.vz",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "85988850-9b46-4be6-a9ca-8641a6262d1a"
+        }
+      ]
+    },
+    "RawMessages!f8426f47b5d8": {
+      "topicPath": "/mavlink/LOCAL_POSITION_NED",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Локальное положение · LOCAL_POSITION_NED"
+    },
+    "Plot!76acbfd09f5c": {
+      "foxglovePanelTitle": "Глобальная скорость N/E/D, м/с",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GLOBAL_POSITION_INT.north_mps",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "9d1cdc95-6ca5-44ad-952b-e786bb564c07"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GLOBAL_POSITION_INT.east_mps",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "559c0397-4a8a-4531-8423-6bd4357d01dd"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/GLOBAL_POSITION_INT.down_mps",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "ae39e7f7-b8b1-4315-93a5-238407cc1cb6"
+        }
+      ]
+    },
+    "RawMessages!b36335af602a": {
+      "topicPath": "/mavlink/GPS_GLOBAL_ORIGIN",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Начало системы координат · GPS_GLOBAL_ORIGIN"
+    },
+    "RawMessages!a449590f1dc7": {
+      "topicPath": "/mavlink/HOME_POSITION",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Домашняя точка · HOME_POSITION"
+    },
+    "Plot!97b1598e1da7": {
+      "foxglovePanelTitle": "Акселерометр, mG",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RAW_IMU.xacc",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "58c222d1-c041-4dbe-85f2-64a2e532989d"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RAW_IMU.yacc",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "6a9b97f8-5801-4d06-a736-f4134eec89a9"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RAW_IMU.zacc",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "def61927-cd07-4962-918d-7870f3e5be32"
+        }
+      ]
+    },
+    "Plot!f953d92e69aa": {
+      "foxglovePanelTitle": "Гироскоп, мрад/с",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RAW_IMU.xgyro",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "2aa1412e-e99a-4562-bbd7-9748d86a7130"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RAW_IMU.ygyro",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "4021f481-534b-48a3-8f54-bd3a74d391d9"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RAW_IMU.zgyro",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "9e66ed44-d5f7-4658-afa9-eb7269bcd17f"
+        }
+      ]
+    },
+    "RawMessages!85083b65ac7a": {
+      "topicPath": "/mavlink/RAW_IMU",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Инерциальный блок · RAW_IMU"
+    },
+    "Plot!4a897e14e1e6": {
+      "foxglovePanelTitle": "Магнитометр, мГс",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RAW_IMU.xmag",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "2b0f85fa-3c3b-4bcd-b2f6-7fb720191166"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RAW_IMU.ymag",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "380d4818-e84c-4806-9a1c-5a94ffcbf96e"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RAW_IMU.zmag",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "ec1f48ed-47d3-49c7-b610-d0ec5adfb001"
+        }
+      ]
+    },
+    "Plot!1ef1e169c6a4": {
+      "foxglovePanelTitle": "Давление, гПа",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SCALED_PRESSURE.press_abs",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "ea5d7fed-2e62-42c7-8f0b-32c89520c125"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SCALED_PRESSURE.press_diff",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "9397d8e9-223e-4432-b296-aa18b069e40f"
+        }
+      ]
+    },
+    "RawMessages!8cdb32084397": {
+      "topicPath": "/mavlink/SCALED_PRESSURE",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Барометр · SCALED_PRESSURE"
+    },
+    "RawMessages!af4d4ca3f823": {
+      "topicPath": "/mavlink/EKF_STATUS_REPORT",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Оценка состояния EKF · EKF_STATUS_REPORT"
+    },
+    "Plot!4db816fda5a8": {
+      "foxglovePanelTitle": "Показатели EKF",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/EKF_STATUS_REPORT.velocity_variance",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "f5e4fa8c-2dd4-4de7-847f-b3fe463e9d12"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/EKF_STATUS_REPORT.pos_horiz_variance",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "a07c4aed-3784-423e-8ec1-942943f06f06"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/EKF_STATUS_REPORT.pos_vert_variance",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "0ee2f197-8d34-4390-9cf2-69805ab709ea"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/EKF_STATUS_REPORT.compass_variance",
+          "enabled": true,
+          "color": "#cc79d8",
+          "id": "0b2612dd-f362-4608-b39c-375349ba6067"
+        }
+      ]
+    },
+    "Plot!eb869dd63522": {
+      "foxglovePanelTitle": "Вибрации XYZ, м/с²",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/VIBRATION.vibration_x",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "50c2006d-036a-45b8-baf0-50bcf62ac29b"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/VIBRATION.vibration_y",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "eb876f68-edbe-43c3-9700-8c679a735f9f"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/VIBRATION.vibration_z",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "4219c324-0c69-4c5e-9dd0-835101d2f256"
+        }
+      ]
+    },
+    "Plot!3bf79a1ce9a3": {
+      "foxglovePanelTitle": "Срабатывания ограничения IMU",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/VIBRATION.clipping_0",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "2ad2c9f2-6998-416b-8f06-71f44d5e2f7f"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/VIBRATION.clipping_1",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "e6451eea-2e8b-460e-9a89-a57f5565fe30"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/VIBRATION.clipping_2",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "2bfff95c-aa8e-47f6-975b-cf6d2cc2af9f"
+        }
+      ]
+    },
+    "RawMessages!a5ab3074b8cf": {
+      "topicPath": "/mavlink/VIBRATION",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Вибрации · VIBRATION"
+    },
+    "Plot!bda6ed689f28": {
+      "foxglovePanelTitle": "Входы RC 1–8, мкс",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RC_CHANNELS.chan1_raw",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "9244b62b-f79b-40bb-9439-aa1e16587126"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RC_CHANNELS.chan2_raw",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "82de74ad-0ee5-426a-98f0-fa3f60a27877"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RC_CHANNELS.chan3_raw",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "0ce7f56f-5ef1-4e5e-b64a-3d703140098f"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RC_CHANNELS.chan4_raw",
+          "enabled": true,
+          "color": "#cc79d8",
+          "id": "5b65f0af-c31b-4bcd-b8c3-d5772c2d854e"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RC_CHANNELS.chan5_raw",
+          "enabled": true,
+          "color": "#db5d69",
+          "id": "b2db08c1-a27b-4049-9e20-4e6df1daacce"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RC_CHANNELS.chan6_raw",
+          "enabled": true,
+          "color": "#9ebc50",
+          "id": "12fcb2c7-54ec-4983-b373-205d662d9e77"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RC_CHANNELS.chan7_raw",
+          "enabled": true,
+          "color": "#7e83db",
+          "id": "daa1aa65-0674-4c73-bc90-265f458a8a02"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/RC_CHANNELS.chan8_raw",
+          "enabled": true,
+          "color": "#e1cb61",
+          "id": "81b76ae5-71e6-401e-9fb4-2da6a9d33476"
+        }
+      ]
+    },
+    "RawMessages!4e89b1843e4f": {
+      "topicPath": "/mavlink/RC_CHANNELS",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Все RC-каналы · RC_CHANNELS"
+    },
+    "RawMessages!0320fd83b484": {
+      "topicPath": "/mavlink/RC_CHANNELS_SCALED",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Нормализованные RC-каналы · RC_CHANNELS_SCALED"
+    },
+    "Plot!e69daf055b04": {
+      "foxglovePanelTitle": "Выходы PWM 1–8, мкс",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SERVO_OUTPUT_RAW.servo1_raw",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "47cdf65e-b8d6-4833-8c42-a8eb295b9616"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SERVO_OUTPUT_RAW.servo2_raw",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "7286260d-1dd5-48d4-a4a8-ad9103e1a39d"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SERVO_OUTPUT_RAW.servo3_raw",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "647bdfe2-70bf-438c-b71f-9ed1c63a58b2"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SERVO_OUTPUT_RAW.servo4_raw",
+          "enabled": true,
+          "color": "#cc79d8",
+          "id": "efb6426c-2b2f-4f1e-a8e7-2ebd3f4bbbf6"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SERVO_OUTPUT_RAW.servo5_raw",
+          "enabled": true,
+          "color": "#db5d69",
+          "id": "80b784b2-8b2a-4509-83c0-860c846ce655"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SERVO_OUTPUT_RAW.servo6_raw",
+          "enabled": true,
+          "color": "#9ebc50",
+          "id": "00353b08-b658-4409-ae0e-1353d1f44f3f"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SERVO_OUTPUT_RAW.servo7_raw",
+          "enabled": true,
+          "color": "#7e83db",
+          "id": "4daf8798-dbb6-4f25-aaa0-36de80a6b188"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SERVO_OUTPUT_RAW.servo8_raw",
+          "enabled": true,
+          "color": "#e1cb61",
+          "id": "20977050-9cff-4f23-bc7e-96d1dd0e8246"
+        }
+      ]
+    },
+    "RawMessages!9cebb98021cb": {
+      "topicPath": "/mavlink/SERVO_OUTPUT_RAW",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Все выходы PWM · SERVO_OUTPUT_RAW"
+    },
+    "Plot!9bb3ea6c0593": {
+      "foxglovePanelTitle": "Напряжение питания, В",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/POWER_STATUS.vcc_v",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "e80004e0-9917-40f8-859b-e0b9300d1f9a"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/POWER_STATUS.vservo_v",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "df2388c2-ce4e-4aed-9165-3f49dacaa639"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SYS_STATUS.battery_voltage_v",
+          "enabled": true,
+          "color": "#43b99b",
+          "id": "ad677cd1-751e-4b22-ab34-cb79ef03eb63"
+        }
+      ]
+    },
+    "Plot!6f70b322ee49": {
+      "foxglovePanelTitle": "Ток батареи, А",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SYS_STATUS.battery_current_a",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "bf0c3483-fba2-41ae-ab5d-baa6fe48ef99"
+        }
+      ]
+    },
+    "RawMessages!e786ca88e727": {
+      "topicPath": "/mavlink/POWER_STATUS",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Питание контроллера · POWER_STATUS"
+    },
+    "Plot!dbe9cf8fc89e": {
+      "foxglovePanelTitle": "Заряд батареи, %",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SYS_STATUS.battery_remaining_pct",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "f57a1ecb-0623-4e2c-afbd-9ab7f9c2e833"
+        }
+      ]
+    },
+    "Plot!b7251334c26d": {
+      "foxglovePanelTitle": "Загрузка контроллера, %",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/mavlink/SYS_STATUS.load_pct",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "91739111-5800-46b5-bdc8-70d92e5bc748"
+        }
+      ]
+    },
+    "RawMessages!42109a56a9c5": {
+      "topicPath": "/mavlink/MEMINFO",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Доступная память · MEMINFO"
+    },
+    "RawMessages!8406ddbe1f55": {
+      "topicPath": "/mavlink/AUTOPILOT_VERSION",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Версия автопилота · AUTOPILOT_VERSION"
+    },
+    "RawMessages!48d6940e9564": {
+      "topicPath": "/mavlink/PARAM_VALUE",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Значения параметров · PARAM_VALUE"
+    },
+    "RawMessages!fe2a1ff00b71": {
+      "topicPath": "/mavlink/SYSTEM_TIME",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Системное время · SYSTEM_TIME"
+    },
+    "RawMessages!ccf6845efaf5": {
+      "topicPath": "/mavlink/TIMESYNC",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Синхронизация времени · TIMESYNC"
+    },
+    "Tab!7144d887b955": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "Состояние",
+          "layout": {
+            "direction": "row",
+            "first": {
+              "direction": "column",
+              "first": "RawMessages!b8b315ffaa94",
+              "second": "RawMessages!1cc1bf5a329b",
+              "splitPercentage": 50.0
+            },
+            "second": {
+              "direction": "column",
+              "first": "RawMessages!904fec103892",
+              "second": "RawMessages!8aebe59fcbf1",
+              "splitPercentage": 50.0
+            },
+            "splitPercentage": 50
+          }
+        },
+        {
+          "title": "Навигация",
+          "layout": {
+            "direction": "row",
+            "first": {
+              "direction": "column",
+              "first": "Plot!dc5ea49c411e",
+              "second": {
+                "direction": "column",
+                "first": "Plot!59f24260b263",
+                "second": "Plot!cdc305d16eca",
+                "splitPercentage": 50.0
+              },
+              "splitPercentage": 33.33
+            },
+            "second": {
+              "direction": "column",
+              "first": "RawMessages!9e954daa71c1",
+              "second": {
+                "direction": "column",
+                "first": "RawMessages!133f500ab83b",
+                "second": "Plot!13a25ef7ee4f",
+                "splitPercentage": 50.0
+              },
+              "splitPercentage": 33.33
+            },
+            "splitPercentage": 50
+          }
+        },
+        {
+          "title": "GPS",
+          "layout": {
+            "direction": "row",
+            "first": {
+              "direction": "column",
+              "first": "RawMessages!a90e33455e7e",
+              "second": {
+                "direction": "column",
+                "first": "Plot!b789465e8cb5",
+                "second": "Plot!3ee608a70bce",
+                "splitPercentage": 50.0
+              },
+              "splitPercentage": 33.33
+            },
+            "second": {
+              "direction": "column",
+              "first": "Plot!3a107e9d7876",
+              "second": {
+                "direction": "column",
+                "first": "Plot!db0d3f568762",
+                "second": "Plot!4c96a545c4c9",
+                "splitPercentage": 50.0
+              },
+              "splitPercentage": 33.33
+            },
+            "splitPercentage": 50
+          }
+        },
+        {
+          "title": "Ориентация",
+          "layout": {
+            "direction": "row",
+            "first": {
+              "direction": "column",
+              "first": "Plot!16230a4ddc09",
+              "second": {
+                "direction": "column",
+                "first": "Plot!888e802bd0f7",
+                "second": "RawMessages!8e58910b622f",
+                "splitPercentage": 50.0
+              },
+              "splitPercentage": 33.33
+            },
+            "second": {
+              "direction": "column",
+              "first": "RawMessages!663a81094503",
+              "second": "RawMessages!31aa3d81cfb8",
+              "splitPercentage": 50.0
+            },
+            "splitPercentage": 50
+          }
+        },
+        {
+          "title": "Движение NED",
+          "layout": {
+            "direction": "row",
+            "first": {
+              "direction": "column",
+              "first": "Plot!ea68aef1b27a",
+              "second": {
+                "direction": "column",
+                "first": "Plot!e04cc61456a3",
+                "second": "RawMessages!f8426f47b5d8",
+                "splitPercentage": 50.0
+              },
+              "splitPercentage": 33.33
+            },
+            "second": {
+              "direction": "column",
+              "first": "Plot!76acbfd09f5c",
+              "second": {
+                "direction": "column",
+                "first": "RawMessages!b36335af602a",
+                "second": "RawMessages!a449590f1dc7",
+                "splitPercentage": 50.0
+              },
+              "splitPercentage": 33.33
+            },
+            "splitPercentage": 50
+          }
+        },
+        {
+          "title": "Датчики",
+          "layout": {
+            "direction": "row",
+            "first": {
+              "direction": "column",
+              "first": "Plot!97b1598e1da7",
+              "second": {
+                "direction": "column",
+                "first": "Plot!f953d92e69aa",
+                "second": "RawMessages!85083b65ac7a",
+                "splitPercentage": 50.0
+              },
+              "splitPercentage": 33.33
+            },
+            "second": {
+              "direction": "column",
+              "first": "Plot!4a897e14e1e6",
+              "second": {
+                "direction": "column",
+                "first": "Plot!1ef1e169c6a4",
+                "second": "RawMessages!8cdb32084397",
+                "splitPercentage": 50.0
+              },
+              "splitPercentage": 33.33
+            },
+            "splitPercentage": 50
+          }
+        },
+        {
+          "title": "EKF и вибрации",
+          "layout": {
+            "direction": "row",
+            "first": {
+              "direction": "column",
+              "first": "RawMessages!af4d4ca3f823",
+              "second": "Plot!4db816fda5a8",
+              "splitPercentage": 50.0
+            },
+            "second": {
+              "direction": "column",
+              "first": "Plot!eb869dd63522",
+              "second": {
+                "direction": "column",
+                "first": "Plot!3bf79a1ce9a3",
+                "second": "RawMessages!a5ab3074b8cf",
+                "splitPercentage": 50.0
+              },
+              "splitPercentage": 33.33
+            },
+            "splitPercentage": 50
+          }
+        },
+        {
+          "title": "RC и PWM",
+          "layout": {
+            "direction": "row",
+            "first": {
+              "direction": "column",
+              "first": "Plot!bda6ed689f28",
+              "second": {
+                "direction": "column",
+                "first": "RawMessages!4e89b1843e4f",
+                "second": "RawMessages!0320fd83b484",
+                "splitPercentage": 50.0
+              },
+              "splitPercentage": 33.33
+            },
+            "second": {
+              "direction": "column",
+              "first": "Plot!e69daf055b04",
+              "second": "RawMessages!9cebb98021cb",
+              "splitPercentage": 50.0
+            },
+            "splitPercentage": 50
+          }
+        },
+        {
+          "title": "Питание",
+          "layout": {
+            "direction": "row",
+            "first": {
+              "direction": "column",
+              "first": "Plot!9bb3ea6c0593",
+              "second": {
+                "direction": "column",
+                "first": "Plot!6f70b322ee49",
+                "second": "RawMessages!e786ca88e727",
+                "splitPercentage": 50.0
+              },
+              "splitPercentage": 33.33
+            },
+            "second": {
+              "direction": "column",
+              "first": "Plot!dbe9cf8fc89e",
+              "second": {
+                "direction": "column",
+                "first": "Plot!b7251334c26d",
+                "second": "RawMessages!42109a56a9c5",
+                "splitPercentage": 50.0
+              },
+              "splitPercentage": 33.33
+            },
+            "splitPercentage": 50
+          }
+        },
+        {
+          "title": "Диагностика",
+          "layout": {
+            "direction": "row",
+            "first": {
+              "direction": "column",
+              "first": "RawMessages!8406ddbe1f55",
+              "second": "RawMessages!48d6940e9564",
+              "splitPercentage": 50.0
+            },
+            "second": {
+              "direction": "column",
+              "first": "RawMessages!fe2a1ff00b71",
+              "second": "RawMessages!ccf6845efaf5",
+              "splitPercentage": 50.0
+            },
+            "splitPercentage": 50
+          }
+        }
+      ]
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": "Tab!7144d887b955"
+}
