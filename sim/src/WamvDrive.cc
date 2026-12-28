@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -146,8 +147,9 @@ private:
                 return true;
             });
 
-        const bool heartbeatOk = node.Subscribe<gz::msgs::Empty>(
-            topics.heartbeat, [this, i](const gz::msgs::Empty &) { Heartbeat(i); });
+        // Transport 13 and 15 both deduce the message type from a typed callback.
+        const std::function<void(const gz::msgs::Empty &)> heartbeat = [this, i](const gz::msgs::Empty &) { Heartbeat(i); };
+        const bool heartbeatOk = node.Subscribe(topics.heartbeat, heartbeat);
 
         return serviceOk && heartbeatOk;
     }

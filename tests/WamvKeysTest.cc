@@ -8,10 +8,13 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <atomic>
+#include <functional>
 #include <iostream>
 
 namespace
 {
+constexpr char kKeyboardTopic[] = "/model/wamv/keyboard";
+
 void Wait(int ms)
 {
   QEventLoop loop;
@@ -38,8 +41,9 @@ int main(int argc, char **argv)
   const auto panel = plugin->PluginItem();
   std::atomic<int> mask{-1}, count{0};
   gz::transport::Node node;
-  node.Subscribe<gz::msgs::Int32>("/model/wamv/keyboard",
-      [&](const gz::msgs::Int32 &msg) { mask = msg.data(); ++count; });
+  const std::function<void(const gz::msgs::Int32 &)> callback = [&](const gz::msgs::Int32 &msg) { mask = msg.data(); ++count; };
+  if (!node.Subscribe(kKeyboardTopic, callback))
+    return 5;
   Wait(150);
 
   auto key = [&](int code, bool down = true, bool repeat = false,

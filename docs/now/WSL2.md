@@ -187,6 +187,11 @@ C++ тест загружает системы по SDF через Gazebo System
   `dpkg -L libgz-sim10-dev | grep '/gz-sim-config.cmake$'`.
   Если пакет установлен, повторная установка и ручной выбор
   `gz-sim10_DIR` не нужны.
+- Ошибка компиляции `Node::Subscribe<gz::msgs::Empty>`:
+  Transport 15 принимает выводимые аргументы шаблона вместо явно
+  заданного типа сообщения. Типизированный `std::function` и вызов
+  `node.Subscribe(topic, callback)` работают с API Transport 13 и 15.
+  Обновить исходники и повторить `./build.command`.
 - Нет окна или низкая частота кадров: в Ubuntu проверить `echo "$DISPLAY"`
   и `glxinfo -B`. Убедиться, что WSLg и драйвер GPU обновлены.
   Рендерер `llvmpipe` означает программный OpenGL.
