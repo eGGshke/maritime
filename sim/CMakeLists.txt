@@ -9,48 +9,7 @@ elseif(UNIX)
     set(CMAKE_INSTALL_RPATH "$ORIGIN")
 endif()
 
-# The collection versions must match each other; never mix Harmonic and Jetty.
-if(APPLE)
-    # Preserve the existing macOS / Harmonic installation.
-    set(GZ_SIM_VER 8)
-    set(GZ_GUI_VER 8)
-    set(GZ_COMMON_VER 5)
-    set(GZ_MATH_VER 7)
-    set(GZ_MSGS_VER 10)
-    set(GZ_TRANSPORT_VER 13)
-    set(GZ_PLUGIN_VER 2)
-    set(GZ_RENDERING_VER 8)
-    set(GZ_SENSORS_VER 8)
-    set(GZ_UTILS_VER 2)
-    set(SDF_VER 14)
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    # Ubuntu 26.04 / Jetty LTS.
-    set(GZ_SIM_VER 10)
-    set(GZ_GUI_VER 10)
-    set(GZ_COMMON_VER 7)
-    set(GZ_MATH_VER 9)
-    set(GZ_MSGS_VER 12)
-    set(GZ_TRANSPORT_VER 15)
-    set(GZ_PLUGIN_VER 4)
-    set(GZ_RENDERING_VER 10)
-    set(GZ_SENSORS_VER 10)
-    set(GZ_UTILS_VER 4)
-    set(SDF_VER 16)
-else()
-    message(FATAL_ERROR "Unsupported platform: ${CMAKE_SYSTEM_NAME}")
-endif()
-
-find_package(gz-sim${GZ_SIM_VER} REQUIRED)
-find_package(gz-gui${GZ_GUI_VER} REQUIRED)
-find_package(gz-common${GZ_COMMON_VER} REQUIRED COMPONENTS graphics)
-find_package(gz-math${GZ_MATH_VER} REQUIRED)
-find_package(gz-msgs${GZ_MSGS_VER} REQUIRED)
-find_package(gz-transport${GZ_TRANSPORT_VER} REQUIRED)
-find_package(gz-plugin${GZ_PLUGIN_VER} REQUIRED COMPONENTS loader register)
-find_package(gz-rendering${GZ_RENDERING_VER} REQUIRED)
-find_package(gz-sensors${GZ_SENSORS_VER} REQUIRED)
-find_package(gz-utils${GZ_UTILS_VER} REQUIRED)
-find_package(sdformat${SDF_VER} REQUIRED)
+include(cmake/GazeboPackages.cmake)
 find_package(Eigen3 REQUIRED)
 
 # Waves
@@ -61,10 +20,10 @@ add_library(Waves SHARED
 target_compile_features(Waves PUBLIC cxx_std_17)
 target_link_libraries(Waves PUBLIC
         Eigen3::Eigen
-        gz-common${GZ_COMMON_VER}::gz-common${GZ_COMMON_VER}
-        gz-math${GZ_MATH_VER}::gz-math${GZ_MATH_VER}
-        gz-msgs${GZ_MSGS_VER}::gz-msgs${GZ_MSGS_VER}
-        gz-sim${GZ_SIM_VER}::core
+        ${GZ_COMMON_PACKAGE}::${GZ_COMMON_PACKAGE}
+        ${GZ_MATH_PACKAGE}::${GZ_MATH_PACKAGE}
+        ${GZ_MSGS_PACKAGE}::${GZ_MSGS_PACKAGE}
+        ${GZ_SIM_PACKAGE}::${GZ_SIM_PACKAGE}
 )
 install(
         TARGETS Waves
@@ -77,10 +36,10 @@ add_library(WamvDrive SHARED
 )
 target_compile_features(WamvDrive PRIVATE cxx_std_17)
 target_link_libraries(WamvDrive PRIVATE
-        gz-sim${GZ_SIM_VER}::core
-        gz-plugin${GZ_PLUGIN_VER}::register
-        gz-msgs${GZ_MSGS_VER}::gz-msgs${GZ_MSGS_VER}
-        gz-transport${GZ_TRANSPORT_VER}::gz-transport${GZ_TRANSPORT_VER}
+        ${GZ_SIM_PACKAGE}::${GZ_SIM_PACKAGE}
+        ${GZ_PLUGIN_PACKAGE}::register
+        ${GZ_MSGS_PACKAGE}::${GZ_MSGS_PACKAGE}
+        ${GZ_TRANSPORT_PACKAGE}::${GZ_TRANSPORT_PACKAGE}
 )
 install(TARGETS WamvDrive DESTINATION lib)
 
@@ -97,12 +56,12 @@ foreach (PLUGIN ${MARITIME_GZ_PLUGINS})
     add_library(${PLUGIN} SHARED src/${PLUGIN}.cc)
     target_link_libraries(${PLUGIN} PUBLIC
             Eigen3::Eigen
-            gz-plugin${GZ_PLUGIN_VER}::gz-plugin${GZ_PLUGIN_VER}
-            gz-rendering${GZ_RENDERING_VER}::gz-rendering${GZ_RENDERING_VER}
-            gz-sensors${GZ_SENSORS_VER}::gz-sensors${GZ_SENSORS_VER}
-            gz-sim${GZ_SIM_VER}::core
-            gz-transport${GZ_TRANSPORT_VER}::gz-transport${GZ_TRANSPORT_VER}
-            gz-utils${GZ_UTILS_VER}::gz-utils${GZ_UTILS_VER}
+            ${GZ_PLUGIN_PACKAGE}::${GZ_PLUGIN_PACKAGE}
+            ${GZ_RENDERING_PACKAGE}::${GZ_RENDERING_PACKAGE}
+            ${GZ_SENSORS_PACKAGE}::${GZ_SENSORS_PACKAGE}
+            ${GZ_SIM_PACKAGE}::${GZ_SIM_PACKAGE}
+            ${GZ_TRANSPORT_PACKAGE}::${GZ_TRANSPORT_PACKAGE}
+            ${GZ_UTILS_PACKAGE}::${GZ_UTILS_PACKAGE}
             Waves
     )
 endforeach ()
@@ -120,10 +79,16 @@ install(DIRECTORY
 
 include(CTest)
 if(BUILD_TESTING)
+    # Exercise package selection for both releases independently of installed SDKs.
+    foreach(platform Darwin Linux)
+        add_test(NAME GazeboPackages${platform}Test COMMAND ${CMAKE_COMMAND}
+                -DTEST_PLATFORM=${platform} -P ${CMAKE_CURRENT_SOURCE_DIR}/../tests/GazeboPackagesTest.cmake)
+    endforeach()
+
     add_executable(DriveConfigTest ../tests/DriveConfigTest.cc src/Motor.cc)
     target_include_directories(DriveConfigTest PRIVATE src)
     target_compile_features(DriveConfigTest PRIVATE cxx_std_17)
-    target_link_libraries(DriveConfigTest PRIVATE sdformat${SDF_VER}::sdformat${SDF_VER})
+    target_link_libraries(DriveConfigTest PRIVATE ${SDF_PACKAGE}::${SDF_PACKAGE})
     add_test(NAME DriveConfigTest COMMAND DriveConfigTest)
 
     add_executable(WavefieldTest ../tests/WavefieldTest.cc)
@@ -134,7 +99,7 @@ if(BUILD_TESTING)
     # Verify platform-neutral plugin names resolve to actual native libraries.
     add_executable(PortablePluginsTest ../tests/PortablePluginsTest.cc)
     target_compile_features(PortablePluginsTest PRIVATE cxx_std_17)
-    target_link_libraries(PortablePluginsTest PRIVATE gz-sim${GZ_SIM_VER}::core)
+    target_link_libraries(PortablePluginsTest PRIVATE ${GZ_SIM_PACKAGE}::${GZ_SIM_PACKAGE})
     add_dependencies(PortablePluginsTest WamvDrive ${MARITIME_GZ_PLUGINS})
     add_test(NAME PortablePluginsTest COMMAND PortablePluginsTest $<TARGET_FILE_DIR:WamvDrive>)
     set_tests_properties(PortablePluginsTest PROPERTIES
@@ -143,7 +108,7 @@ if(BUILD_TESTING)
     # Load the actual systems through Gazebo's plugin loader, not linked-in copies.
     add_executable(WavefieldPhysicsTest ../tests/WavefieldPhysicsTest.cc)
     target_include_directories(WavefieldPhysicsTest PRIVATE src)
-    target_link_libraries(WavefieldPhysicsTest PRIVATE Waves gz-plugin${GZ_PLUGIN_VER}::loader)
+    target_link_libraries(WavefieldPhysicsTest PRIVATE Waves ${GZ_PLUGIN_PACKAGE}::loader)
     add_dependencies(WavefieldPhysicsTest WavefieldControl Surface)
     add_test(NAME WavefieldPhysicsTest COMMAND WavefieldPhysicsTest
             $<TARGET_FILE_DIR:WavefieldControl>
