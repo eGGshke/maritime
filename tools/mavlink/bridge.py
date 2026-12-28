@@ -3,12 +3,15 @@
 import logging
 import math
 import socket
+import time
 
 from . import (
     BAD_PACKET, CHANNEL_MESSAGE, DERIVED_FIELDS, PACKET_TYPE, RECEIVE_BYTES,
     RECEIVE_TIMEOUT_S, SCHEMA_ITEMS, SCHEMA_PROPERTIES, SCHEMA_TITLE, SCHEMA_TYPE,
     SOURCE_COMPONENT, SOURCE_SYSTEM, TOPIC_PREFIX, TYPE_ARRAY, TYPE_BOOLEAN,
-    TYPE_NUMBER, TYPE_OBJECT, TYPE_STRING, UNKNOWN_PREFIX,
+    TYPE_NUMBER, TYPE_OBJECT, TYPE_STRING, UNKNOWN_PREFIX, TCP_CONNECT_MESSAGE,
+    TCP_CONNECTED_MESSAGE, TCP_CONNECT_ERROR, TCP_CONNECT_TIMEOUT_S,
+    TCP_EOF_MESSAGE, TCP_RECEIVE_ERROR, TCP_RECONNECT_DELAY_S, TCP_RECONNECT_MESSAGE,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -84,6 +87,17 @@ class TelemetryPublisher:
         self._channels[topic].log(payload)
 
 
+def _new_parser(parser_factory):
+    parser = parser_factory()
+    parser.robust_parsing = True
+    return parser
+
+
+def _publish_data(parser, data, publisher):
+    for message in parser.parse_buffer(data) or ():
+        publisher.publish(message)
+
+
 def receive_udp(udp_socket, parser_factory, publisher, source_ip=None):
     # Отдельный декодер на отправителя: данные разных UDP-потоков не смешиваются.
     parsers = {}
@@ -96,8 +110,39 @@ def receive_udp(udp_socket, parser_factory, publisher, source_ip=None):
         if source_ip is not None and sender[0] != source_ip:
             continue
         if sender not in parsers:
-            parser = parser_factory()
-            parser.robust_parsing = True
-            parsers[sender] = parser
-        for message in parsers[sender].parse_buffer(data) or ():
-            publisher.publish(message)
+            parsers[sender] = _new_parser(parser_factory)
+        _publish_data(parsers[sender], data, publisher)
+
+
+def _receive_tcp_stream(connection, parser, publisher):
+    # TCP не сохраняет границы пакетов MAVLink; декодер хранит остаток кадра.
+    while True:
+        try:
+            data = connection.recv(RECEIVE_BYTES)
+        except socket.timeout:
+            continue
+        except OSError as error:
+            LOGGER.warning(TCP_RECEIVE_ERROR, error)
+            return
+        if not data:
+            LOGGER.info(TCP_EOF_MESSAGE)
+            return
+        _publish_data(parser, data, publisher)
+
+
+def receive_tcp(host, port, parser_factory, publisher):
+    """Подключается к роутеру и восстанавливает соединение без перезапуска Foxglove."""
+    while True:
+        LOGGER.info(TCP_CONNECT_MESSAGE, host, port)
+        try:
+            connection = socket.create_connection((host, port), timeout=TCP_CONNECT_TIMEOUT_S)
+        except OSError as error:
+            LOGGER.warning(TCP_CONNECT_ERROR, error)
+        else:
+            with connection:
+                LOGGER.info(TCP_CONNECTED_MESSAGE)
+                connection.settimeout(RECEIVE_TIMEOUT_S)
+                # Остаток неполного кадра от старого соединения отбрасывается.
+                _receive_tcp_stream(connection, _new_parser(parser_factory), publisher)
+        LOGGER.info(TCP_RECONNECT_MESSAGE, TCP_RECONNECT_DELAY_S)
+        time.sleep(TCP_RECONNECT_DELAY_S)
