@@ -11,7 +11,7 @@ namespace
 {
 using namespace std::chrono_literals;
 constexpr char kPrefix[] = R"(<sdf version="1.6"><model name="wamv"><link name="base_link"/>
-<plugin name="maritime::WamvDrive" filename="libWamvDrive.dylib">)";
+<plugin name="maritime::WamvDrive" filename="WamvDrive">)";
 constexpr char kSuffix[] = "</plugin></model></sdf>";
 constexpr char kValid[] = "<left_thrust_n>58.5</left_thrust_n><right_thrust_n>61.25</right_thrust_n>";
 constexpr const char *kInvalid[] = {

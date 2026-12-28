@@ -5,10 +5,10 @@
 #include <iostream>
 
 #include <gz/math/Inertial.hh>
-#include <gz/plugin/Loader.hh>
 #include <gz/sim/EntityComponentManager.hh>
 #include <gz/sim/EventManager.hh>
 #include <gz/sim/System.hh>
+#include <gz/sim/SystemLoader.hh>
 #include <gz/sim/components/ExternalWorldWrenchCmd.hh>
 #include <gz/sim/components/Gravity.hh>
 #include <gz/sim/components/Inertial.hh>
@@ -32,8 +32,6 @@ namespace
     namespace wave = maritime::wave;
     namespace components = gz::sim::components;
 
-    constexpr char kOwnerPlugin[] = "maritime::WavefieldControl";
-    constexpr char kSurfacePlugin[] = "maritime::Surface";
     constexpr char kModelName[] = "wamv";
     constexpr char kLinkName[] = "base_link";
     constexpr char kChangedOperation[] = "changed";
@@ -55,7 +53,7 @@ namespace
     constexpr std::array<double, 2> kPointX{0.6, -1.4};
     constexpr std::array<double, 3> kTimes{4.0, 5.0, 6.0};
 
-    // Independent evaluation of the Metal vertex shader's vertical displacement.
+    // Independent evaluation of the Metal / GLSL vertex shaders' vertical displacement.
     double visualHeight(const maritime::Wavefield &_reference, float _x, float _y, float _time)
     {
         float height = 0.0f;
@@ -101,11 +99,11 @@ namespace
 
 int main(int argc, char **argv)
 {
-    if (argc != 4)
+    if (argc != 3)
         return 1;
 
     sdf::Root root;
-    if (!root.Load(argv[3]).empty())
+    if (!root.Load(argv[2]).empty())
         return 2;
     const auto *worldSdf = root.WorldByIndex(0);
     if (!worldSdf || worldSdf->Plugins().size() != 1)
@@ -114,20 +112,19 @@ int main(int argc, char **argv)
     if (!modelSdf || modelSdf->Plugins().size() != 2)
         return 4;
 
-    gz::plugin::Loader loader;
-    if (loader.LoadLib(argv[1]).empty() || loader.LoadLib(argv[2]).empty())
-        return 5;
-
-    auto owner = loader.Instantiate(kOwnerPlugin);
-    auto left = loader.Instantiate(kSurfacePlugin);
-    auto right = loader.Instantiate(kSurfacePlugin);
+    // Resolve the platform-independent SDF names using the same loader as Gazebo.
+    sim::SystemLoader loader;
+    loader.AddSystemPluginPath(argv[1]);
+    auto owner = loader.LoadPlugin(worldSdf->Plugins()[0]);
+    auto left = loader.LoadPlugin(modelSdf->Plugins()[0]);
+    auto right = loader.LoadPlugin(modelSdf->Plugins()[1]);
     if (!owner || !left || !right)
         return 6;
-    auto *ownerConfigure = owner->QueryInterface<sim::ISystemConfigure>();
-    auto *leftConfigure = left->QueryInterface<sim::ISystemConfigure>();
-    auto *rightConfigure = right->QueryInterface<sim::ISystemConfigure>();
-    auto *leftUpdate = left->QueryInterface<sim::ISystemPreUpdate>();
-    auto *rightUpdate = right->QueryInterface<sim::ISystemPreUpdate>();
+    auto *ownerConfigure = (*owner)->QueryInterface<sim::ISystemConfigure>();
+    auto *leftConfigure = (*left)->QueryInterface<sim::ISystemConfigure>();
+    auto *rightConfigure = (*right)->QueryInterface<sim::ISystemConfigure>();
+    auto *leftUpdate = (*left)->QueryInterface<sim::ISystemPreUpdate>();
+    auto *rightUpdate = (*right)->QueryInterface<sim::ISystemPreUpdate>();
     if (!ownerConfigure || !leftConfigure || !rightConfigure || !leftUpdate || !rightUpdate)
         return 7;
 

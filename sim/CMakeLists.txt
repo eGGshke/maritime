@@ -2,6 +2,13 @@ cmake_minimum_required(VERSION 3.10.2 FATAL_ERROR)
 
 project(gazebo_maritime)
 
+# Keep dependent project libraries discoverable after installation on both platforms.
+if(APPLE)
+    set(CMAKE_INSTALL_RPATH "@loader_path")
+elseif(UNIX)
+    set(CMAKE_INSTALL_RPATH "$ORIGIN")
+endif()
+
 find_package(gz-sim8 REQUIRED)
 find_package(gz-gui8 REQUIRED)
 set(GZ_SIM_VER ${gz-sim8_VERSION_MAJOR})
@@ -33,7 +40,7 @@ target_compile_features(Waves PUBLIC cxx_std_17)
 target_link_libraries(Waves PUBLIC
         Eigen3::Eigen
         gz-common${GZ_COMMON_VER}::gz-common${GZ_COMMON_VER}
-        gz-math${GZ_MATH_VER}
+        gz-math${GZ_MATH_VER}::gz-math${GZ_MATH_VER}
         gz-msgs${GZ_MSGS_VER}::gz-msgs${GZ_MSGS_VER}
         gz-sim${GZ_SIM_VER}::core
 )
@@ -102,13 +109,22 @@ if(BUILD_TESTING)
     target_link_libraries(WavefieldTest PRIVATE Waves)
     add_test(NAME WavefieldTest COMMAND WavefieldTest)
 
+    # Verify platform-neutral plugin names resolve to actual native libraries.
+    add_executable(PortablePluginsTest ../tests/PortablePluginsTest.cc)
+    target_compile_features(PortablePluginsTest PRIVATE cxx_std_17)
+    target_link_libraries(PortablePluginsTest PRIVATE gz-sim${GZ_SIM_VER}::core)
+    add_dependencies(PortablePluginsTest WamvDrive ${MARITIME_GZ_PLUGINS})
+    add_test(NAME PortablePluginsTest COMMAND PortablePluginsTest $<TARGET_FILE_DIR:WamvDrive>)
+    set_tests_properties(PortablePluginsTest PROPERTIES
+            ENVIRONMENT "GZ_PARTITION=maritime_ctest_plugins;GZ_IP=127.0.0.1")
+
     # Load the actual systems through Gazebo's plugin loader, not linked-in copies.
     add_executable(WavefieldPhysicsTest ../tests/WavefieldPhysicsTest.cc)
     target_include_directories(WavefieldPhysicsTest PRIVATE src)
     target_link_libraries(WavefieldPhysicsTest PRIVATE Waves gz-plugin${GZ_PLUGIN_VER}::loader)
     add_dependencies(WavefieldPhysicsTest WavefieldControl Surface)
     add_test(NAME WavefieldPhysicsTest COMMAND WavefieldPhysicsTest
-            $<TARGET_FILE:WavefieldControl> $<TARGET_FILE:Surface>
+            $<TARGET_FILE_DIR:WavefieldControl>
             ${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures/wavefield_physics.sdf)
     set_tests_properties(WavefieldPhysicsTest PROPERTIES
             ENVIRONMENT "GZ_PARTITION=maritime_ctest_wavefield;GZ_IP=127.0.0.1")

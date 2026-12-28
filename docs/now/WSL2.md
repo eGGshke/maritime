@@ -1,0 +1,174 @@
+# Развёртывание Maritime на Windows (WSL2) и macOS
+
+Используется один репозиторий с одинаковыми SDF, параметрами двигателей,
+физикой, мостом и раскладкой Foxglove. Различаются только системные
+зависимости, формат динамических библиотек и графический API.
+
+| | macOS (существующее окружение) | Windows через WSL2 |
+|---|---|---|
+| ОС | macOS Apple Silicon | Ubuntu 24.04 LTS amd64 |
+| Gazebo | Harmonic / Sim 8 | Harmonic / Sim 8 |
+| Графический API OGRE2 | Metal | OpenGL (GLSL), WSLg |
+| Библиотеки проекта | `build/lib*.dylib` | `build/lib*.so` |
+| Python | Homebrew Python с Gazebo bindings | Системный Python 3.12 с apt bindings |
+| Foxglove | Desktop на macOS | Desktop на Windows |
+
+## 1. Подготовка Windows
+
+Рекомендуется Windows 11 с актуальным драйвером GPU и WSLg (поддержка GUI
+приложений Linux). В PowerShell выполнить:
+
+```powershell
+wsl --install -d Ubuntu-24.04
+wsl --update
+wsl -l -v
+```
+
+Если система попросит, перезагрузить Windows. Если Ubuntu работает в режиме
+WSL1, переключить её: `wsl --set-version Ubuntu-24.04 2`.
+Открыть Ubuntu и создать обычного пользователя Linux.
+
+## 2. Установка и сборка
+
+Получить репозиторий с текущими изменениями в файловой системе Linux,
+например `~/dev/bpla/maritime`, а не в `/mnt/c`.
+Не переносить между ОС каталоги `.venv/`, `build/`, `install/` и `run/`.
+Они содержат платформенные зависимости, CMake cache и состояние процессов.
+
+Из корня репозитория в Ubuntu:
+
+```bash
+./install-wsl.sh
+./build.command
+```
+
+Установщик подключает официальный репозиторий OSRF, устанавливает Gazebo
+Harmonic, Python bindings, компилятор и инструменты. Виртуальное окружение
+создаётся системным Python с `--system-site-packages`, чтобы импортировать
+`gz.transport13` и `gz.msgs10`. Остальные пакеты устанавливаются из
+`requirements.txt`. Повторный запуск использует совместимое окружение.
+Если скопированное `.venv` несовместимо, установщик просит переименовать
+его, не удаляя самостоятельно. Для сборки используется до четырёх
+параллельных заданий; изменить можно через `MARITIME_BUILD_JOBS=2`.
+
+Установщик не предназначен для macOS, WSL1, Windows ARM64 или других
+дистрибутивов. Для macOS остаются прежние зависимости Homebrew;
+`./build.command` использует Qt 5 Homebrew и Metal по умолчанию.
+
+## 3. Запуск
+
+```bash
+./start.command
+```
+
+В WSL2 окно Gazebo открывается через WSLg. Установить Foxglove Desktop для
+Windows, выбрать подключение Foxglove WebSocket:
+
+```text
+ws://127.0.0.1:8766
+```
+
+Импортировать файл `foxglove/WAM-V.json` (доступен из Windows через
+`\\wsl.localhost\Ubuntu-24.04\home\<пользователь>\...`).
+При стандартной конфигурации WSL2 Windows может подключаться к Linux
+сервису по localhost. Мост и Gazebo Transport остаются привязаны к loopback;
+доступ с других компьютеров не открывается.
+
+На macOS `./start.command` по-прежнему открывает Foxglove автоматически.
+На WSL2 Foxglove подключается вручную с Windows.
+
+Дополнительные команды одинаковы для обеих ОС:
+
+```bash
+./gui.command                # Открыть или восстановить окно Gazebo
+./stop.command               # Остановить сервер, GUI и мост
+./start.command --headless   # Запустить сервер и мост без окна
+source env.sh                # Окружение для gz topic/service и интеграционных тестов
+```
+
+Режим без окна предназначен для сценариев физики и телеметрии.
+Без работающего рендера визуальные подтверждения волн могут отсутствовать:
+проверка физики не заменяет проверку визуализации.
+Для полной приёмки P002 нужен обычный запуск с GUI.
+
+## 4. Проверки
+
+Из корня репозитория после сборки:
+
+```bash
+ctest --test-dir build --output-on-failure
+.venv/bin/python -m unittest discover -s tests -t .
+```
+
+Затем при запущенном стенде выполнить:
+
+```bash
+.venv/bin/python check.py
+.venv/bin/python -m tests.foxglove_services_diagnostics
+source env.sh
+gz topic -e -t /gazebo/wavefield/visual -d 5
+gz topic -e -t /gazebo/wavefield/physics -d 5
+```
+
+Приёмка в WSL2:
+
+- Открывается Gazebo с моделью и сценой; визуализация воды не статична.
+- Foxglove получает `/sim/state` с `fresh: true`, позу и состояние АКБ.
+- Запуск/остановка обоих винтов, изменение ветра, течения, волн и
+  освещения проверяются через прежние панели управления.
+- Для изменения волн одинаковая версия поля подтверждается физикой
+  обоих поплавков и визуализацией.
+- После остановки нет оставшихся процессов этого стенда.
+
+Автоматические тесты платформы проверяют выбор API для обеих ОС,
+наличие обеих пар шейдеров и независимость SDF от формата библиотек.
+C++ тест загружает системы по SDF через Gazebo SystemLoader.
+Фактическая компиляция и отрисовка OpenGL в WSL2 требуют запуска
+на Windows; проверка на macOS сама по себе не подтверждает эту часть.
+
+### Результат локальной проверки (28.12.2026)
+
+- macOS: сборка успешна, CTest 4/4 (включая загрузку всех шести
+  системных плагинов через платформонезависимые имена), Python unittest 87/87.
+- Изолированный сценарий `tests.engine_integration.EngineIntegrationTest.test_both_sequences`:
+  мир загрузился, системные плагины WAM-V и волн инициализированы;
+  сценарий не прошёл из-за отсутствия свежей статистики за 20 с.
+  Отдельный сценарий `tests.transport_loopback_diagnostics` также не получил
+  сообщение между двумя процессами Gazebo без проекта. Сквозная проверка
+  транспорта в данном окружении не подтверждена. Рабочий стенд не
+  перезапускался, отрисовка Metal и OpenGL не проверялась.
+- WSL2: установка, сборка и сквозные сценарии ещё должны быть выполнены
+  на целевой машине. В текущем окружении Windows/WSL2 недоступен.
+
+## 5. Диагностика
+
+- Нет окна или низкая частота кадров: в Ubuntu проверить `echo "$DISPLAY"`
+  и `glxinfo -B`. Убедиться, что WSLg и драйвер GPU обновлены.
+  Рендерер `llvmpipe` означает программный OpenGL.
+- Foxglove не подключается: проверить `run/bridge.log`, `check.py`
+  внутри Ubuntu и `Test-NetConnection 127.0.0.1 -Port 8766` в PowerShell.
+  Если внутри WSL всё работает, а Windows не видит порт, проверить
+  настройки localhost forwarding WSL, не изменяя адрес привязки моста.
+- Если мост открывает порт, но `/sim/state.fresh` постоянно равен
+  `false`, проверить обмен двух независимых процессов без симулятора:
+  `.venv/bin/python -m tests.transport_loopback_diagnostics`.
+  Неудача указывает на проблему обнаружения или связи Gazebo Transport.
+  Проверить multicast на loopback в Ubuntu (`ip link show lo`) и правила
+  брандмауэра; при необходимости в WSL можно включить multicast на
+  loopback командой `sudo ip link set dev lo multicast on` (до перезапуска
+  интерфейса). Затем повторить диагностику.
+- Не загружаются плагины: посмотреть `run/server.log`, убедиться, что
+  сборка выполнена в текущей ОС. При переносе заново создать каталог
+  сборки. Для Linux зависимости можно посмотреть через
+  `ldd build/libWaveVisual.so`.
+- Логи: `run/server.log`, `run/gui.log`, `run/bridge.log`.
+  Записи MCAP и параметры среды остаются на прежних путях.
+
+Официальные инструкции: [Gazebo Harmonic](https://gazebosim.org/docs/harmonic/install_ubuntu/),
+[Gazebo Python bindings](https://gazebosim.org/api/transport/13/python.html),
+[установка WSL](https://learn.microsoft.com/windows/wsl/install),
+[WSLg](https://learn.microsoft.com/windows/wsl/tutorials/gui-apps),
+[сеть WSL](https://learn.microsoft.com/windows/wsl/networking).
+
+Исторические примеры в `buoyancy/` и генератор архивных эталонов
+`tools/configure.py` не участвуют в развёртывании основного стенда.

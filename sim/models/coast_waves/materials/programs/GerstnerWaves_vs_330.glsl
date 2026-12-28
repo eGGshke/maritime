@@ -104,21 +104,22 @@ void main()
   vec3 N = vec3(0.0, 0.0, 1.0);
 
   // Wave synthesis using linear combination of Gerstner waves
-  for(int i = 0; i < Nwaves; ++i)
+  for(int i = 0; i < min(3, Nwaves); ++i)
   {
     // Evaluate wave equation:
     float k = waves[i].k;
-    float a = waves[i].a * (1.0 - exp(-1.0*t/tau));
+    float a = waves[i].a * (1.0 - exp(-t/max(tau, 0.001)));
     float q = waves[i].q;
     float dx = waves[i].d.x;
     float dy = waves[i].d.y;
-    float theta = dot(waves[i].d, P.xy)*k - t*waves[i].omega;
+    // Evaluate every component at the original point, as in Metal and physics.
+    float theta = dot(waves[i].d, vertex.xy)*k - t*waves[i].omega;
     float c = cos(theta);
     float s = sin(theta);
 
     // Displacement of point due to wave (Eq. 9)
     P.x -= q*a*dx*s;
-    P.y -= q*a*dx*s;
+    P.y -= q*a*dy*s;
     P.z += a*c;
 
     // Modify normals due to wave displacement (Eq. 10-12)

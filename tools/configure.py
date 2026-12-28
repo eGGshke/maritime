@@ -1,4 +1,5 @@
 """Recreate adapted reference SDF files under build, leaving the working scene intact."""
+import re
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -23,10 +24,11 @@ def main():
             text = archive.read("gazebo_maritime_ws/src/gazebo_maritime/" + name).decode()
             text = text.replace("<!-- <include>", "<include>").replace("</include> -->", "</include>")
             text = text.replace("<!-- <plugin", "<plugin").replace("</plugin> -->", "</plugin>")
-            text = text.replace('.so"', '.dylib"').replace('0.1" </size>', '0.1</size>')
+            text = re.sub(r'filename="lib(\w+)\.so"', r'filename="\1"', text)
+            text = text.replace('0.1" </size>', '0.1</size>')
             text = text.replace("wam-V</name>", "wamv</name>")
             text = text.replace("-478.1 148.2 13.2 0 0.25 2.94", "-526.5 161 3.05 0 0.435 2.96")
-            save("sim/" + name, text.replace("_330.glsl", ".metal"))
+            save("sim/" + name, text)
     print(DEST)
 
 

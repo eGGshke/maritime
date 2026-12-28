@@ -270,7 +270,7 @@
   </plugin>
 
   <!-- Electrical load per motor, estimated from shaft speed in rad/s. -->
-  <plugin filename="libPropellerLoad.dylib" name="maritime::PropellerLoad">
+  <plugin filename="PropellerLoad" name="maritime::PropellerLoad">
     <battery_name>main</battery_name>
     <left_joint>left_engine_propeller_joint</left_joint>
     <right_joint>right_engine_propeller_joint</right_joint>
@@ -279,7 +279,7 @@
   </plugin>
 
   <!-- Forward thrust per engine, N. A stop command always publishes zero. -->
-  <plugin filename="libWamvDrive.dylib" name="maritime::WamvDrive">
+  <plugin filename="WamvDrive" name="maritime::WamvDrive">
     <left_thrust_n>60.0</left_thrust_n>
     <right_thrust_n>60.0</right_thrust_n>
   </plugin>
@@ -324,7 +324,7 @@
 
   <!-- Uncomment to produce buoyancy on the left hull -->
   <plugin
-    filename="libSurface.dylib"
+    filename="Surface"
     name="maritime::Surface">
     <surface_id>left</surface_id>
     <link_name>base_link</link_name>
@@ -342,7 +342,7 @@
 
   <!-- Uncomment to produce buoyancy on the right hull -->
   <plugin
-    filename="libSurface.dylib"
+    filename="Surface"
     name="maritime::Surface">
     <surface_id>right</surface_id>
     <link_name>base_link</link_name>

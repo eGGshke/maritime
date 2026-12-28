@@ -9,10 +9,12 @@
             <uri>meshes/waterlow.dae</uri>
           </mesh>
         </geometry>
-        <plugin filename="libWaveVisual.dylib" name="maritime::WaveVisual">
+        <plugin filename="WaveVisual" name="maritime::WaveVisual">
           <shader>
-            <vertex>materials/programs/GerstnerWaves_vs.metal</vertex>
-            <fragment>materials/programs/GerstnerWaves_fs.metal</fragment>
+            <vertex>materials/programs/GerstnerWaves_vs_330.glsl</vertex>
+            <metal_vertex>materials/programs/GerstnerWaves_vs.metal</metal_vertex>
+            <fragment>materials/programs/GerstnerWaves_fs_330.glsl</fragment>
+            <metal_fragment>materials/programs/GerstnerWaves_fs.metal</metal_fragment>
             <parameters>
               <rescale>0.125</rescale>
               <bumpScale>75 75</bumpScale>

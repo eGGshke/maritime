@@ -9,20 +9,17 @@ import uuid
 from contextlib import contextmanager
 
 from check import read_samples
+from tests import GAZEBO_COMMAND
+from tests.foxglove_bridge import stop_process
 
 
 @contextmanager
 def process(*args):
-    child = subprocess.Popen(args)
+    child = subprocess.Popen(args, start_new_session=True)
     try:
         yield child
     finally:
-        child.terminate()
-        try:
-            child.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            child.kill()
-            child.wait()
+        stop_process(child)
 
 
 def main():
@@ -63,8 +60,7 @@ def main():
                                  WorldControl, Boolean, 3000)
         assert ok and reply.data
 
-    with process("gz", "sim", "-s", "-r", "-v", "2", "--render-engine-api-backend",
-                 "metal", os.environ["WORLD"]) as server, \
+    with process(*GAZEBO_COMMAND, os.environ["WORLD"]) as server, \
             process(sys.executable, "bridge.py") as bridge:
         deadline = time.monotonic() + 20
         while not all(pub.has_connections() for pub in [*props, *charger.values()]):

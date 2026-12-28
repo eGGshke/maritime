@@ -26,6 +26,7 @@
 #include <gz/common/Profiler.hh>
 #include <gz/plugin/Register.hh>
 #include <gz/rendering/Material.hh>
+#include <gz/rendering/RenderEngine.hh>
 #include <gz/rendering/RenderingIface.hh>
 #include <gz/rendering/Scene.hh>
 #include <gz/rendering/ShaderParams.hh>
@@ -54,6 +55,9 @@ class maritime::WaveVisual::Implementation
 
   /// \brief Path to fragment shader
   public: std::string fragmentShaderUri;
+  public: std::string metalVertexShaderUri;
+  public: std::string metalFragmentShaderUri;
+  public: bool shaderApiUnsupported{false};
 
   /// \brief Mutex to protect sim time updates.
   public: std::mutex mutex;
@@ -167,24 +171,22 @@ void WaveVisual::Configure(const sim::Entity &_entity,
       _ecm.ComponentData<sim::components::SourceFilePath>(modelEntity).value();
   }
 
-  // parse path to shaders
+  // Both shader pairs belong to the same model; select one in the rendering thread.
   sdf::ElementPtr shaderElem = sdf->GetElement("shader");
-  if (!shaderElem->HasElement("vertex") ||
-      !shaderElem->HasElement("fragment"))
+  const auto resolveShader = [&](const char *key, std::string &uri)
   {
-    gzerr << "<shader> must have <vertex> and <fragment> sdf elements"
-          << std::endl;
+    if (shaderElem->HasElement(key))
+      uri = common::findFile(sim::asFullPath(shaderElem->GetElement(key)->Get<std::string>(),
+                                           this->dataPtr->modelPath));
+    if (uri.empty())
+      gzerr << wave::kShaderPathError << key << std::endl;
+    return !uri.empty();
+  };
+  if (!resolveShader(wave::kVertexShader, this->dataPtr->vertexShaderUri) ||
+      !resolveShader(wave::kFragmentShader, this->dataPtr->fragmentShaderUri) ||
+      !resolveShader(wave::kMetalVertexShader, this->dataPtr->metalVertexShaderUri) ||
+      !resolveShader(wave::kMetalFragmentShader, this->dataPtr->metalFragmentShaderUri))
     return;
-  }
-  else
-  {
-    sdf::ElementPtr vertexElem = shaderElem->GetElement("vertex");
-    this->dataPtr->vertexShaderUri = common::findFile(sim::asFullPath(
-        vertexElem->Get<std::string>(), this->dataPtr->modelPath));
-    sdf::ElementPtr fragmentElem = shaderElem->GetElement("fragment");
-    this->dataPtr->fragmentShaderUri = common::findFile(sim::asFullPath(
-        fragmentElem->Get<std::string>(), this->dataPtr->modelPath));
-  }
 
   // parse shader params
   if (shaderElem->HasElement("parameters"))
@@ -298,9 +300,23 @@ void WaveVisual::Implementation::OnUpdate()
   // get the material and set shaders
   if (!this->material)
   {
+    const auto *engine = scene->Engine();
+    if (!engine || engine->GraphicsAPI() == rendering::GraphicsAPI::UNKNOWN)
+      return;
+    const auto api = engine->GraphicsAPI();
+    if (api != rendering::GraphicsAPI::METAL && api != rendering::GraphicsAPI::OPENGL)
+    {
+      if (!this->shaderApiUnsupported)
+        gzerr << wave::kShaderApiError << std::endl;
+      this->shaderApiUnsupported = true;
+      return;
+    }
+    const bool metal = api == rendering::GraphicsAPI::METAL;
     auto mat = scene->CreateMaterial();
-    mat->SetVertexShader(this->vertexShaderUri);
-    mat->SetFragmentShader(this->fragmentShaderUri);
+    if (!mat)
+      return;
+    mat->SetVertexShader(metal ? this->metalVertexShaderUri : this->vertexShaderUri);
+    mat->SetFragmentShader(metal ? this->metalFragmentShaderUri : this->fragmentShaderUri);
     this->visual->SetMaterial(mat);
     scene->DestroyMaterial(mat);
     this->material = this->visual->Material();

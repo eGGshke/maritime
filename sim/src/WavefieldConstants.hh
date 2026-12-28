@@ -73,5 +73,11 @@ namespace maritime::wave
     inline constexpr char kSurfaceIdError[] = "Invalid Surface identifier";
     inline constexpr char kSnapshotStoreError[] = "Unable to update the shared wavefield state";
     inline constexpr char kSnapshotUnavailable[] = "Shared wavefield snapshot unavailable for Surface: ";
+    inline constexpr char kVertexShader[] = "vertex";
+    inline constexpr char kFragmentShader[] = "fragment";
+    inline constexpr char kMetalVertexShader[] = "metal_vertex";
+    inline constexpr char kMetalFragmentShader[] = "metal_fragment";
+    inline constexpr char kShaderPathError[] = "WaveVisual: missing or unresolved shader: ";
+    inline constexpr char kShaderApiError[] = "WaveVisual: no shader for the active graphics API";
 
 }

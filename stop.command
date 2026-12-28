@@ -35,12 +35,12 @@ stop_orphan_server() {
 
 if [[ -r run/session.pid ]] && read -r server bridge gui < run/session.pid; then
     stop_if_matching "$gui" 'gz sim -g -v'
-    stop_if_matching "$bridge" '/maritime/bridge.py'
-    stop_if_matching "$server" '/worlds/sydney_regatta.sdf'
+    stop_if_matching "$bridge" "$PWD/bridge.py"
+    stop_if_matching "$server" "$WORLD"
 fi
 
 # A lost session PID file must not prevent cleanup of orphaned servers.
-processes=$(ps -axww -o pid=,ppid=,command=)
+processes=$(ps -e -ww -o pid=,ppid=,command=)
 failed=0
 while read -r pid ppid command; do
     if [[ "$ppid" == "$ORPHAN_PARENT_PID" && "$command" == "$SERVER_COMMAND"* && "$command" == *" $WORLD" ]]; then

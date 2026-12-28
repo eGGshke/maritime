@@ -2,11 +2,12 @@
 
 Стенд моделирования катера **WAM-V** (Wave Adaptive Modular Vessel) в Gazebo. Python-мост связывает физическую модель с Foxglove Desktop для управления, наблюдения и записи опытов. [План проекта](docs/now/README.md) · [Варианты архитектуры](docs/README.md) · [БЭКТ — бортовая электронная комплектация](docs/now/BEKT.md)
 
-**Стек** — macOS / Apple Silicon / Metal, Gazebo Sim 8.15, C++17, CMake, Python 3.14, Foxglove SDK, TypeScript для метрик. Gazebo Transport 13 передаёт Protobuf, Foxglove WebSocket — JSON. Проверки — Python unittest, C++ и [интеграционные сценарии](tests/).
+**Стек** — macOS / Apple Silicon / Metal или Windows / WSL2 / Ubuntu 24.04 amd64 / OpenGL, Gazebo Harmonic (Sim 8), C++17, CMake, Python (системный для Gazebo bindings), Foxglove SDK, TypeScript для метрик. Gazebo Transport 13 передаёт Protobuf, Foxglove WebSocket — JSON. Проверки — Python unittest, C++ и [интеграционные сценарии](tests/).
 
 ## Быстрый старт
 
-- `./build.command` — сборка плагинов. `./start.command` — сервер, мост, окно Gazebo и Foxglove. Нужны `.venv` и [зависимости](requirements.txt).
+- **Windows / WSL2** — [инструкция развёртывания](docs/now/WSL2.md). В Ubuntu выполнить `./install-wsl.sh`, затем команды сборки и запуска ниже. Foxglove Desktop подключается из Windows.
+- `./build.command` — сборка плагинов. `./start.command` — сервер, мост и окно Gazebo (на macOS также открывает Foxglove). `./start.command --headless` — без окна Gazebo. Нужны `.venv` и [зависимости](requirements.txt).
 - `./gui.command` — открыть окно Gazebo. `./stop.command` — остановить стенд. Логи — `run/*.log`.
 - **Foxglove** — `ws://127.0.0.1:8766`, [единая раскладка WAM-V](foxglove/WAM-V.json) для управления судном и окружением. Для терминала Gazebo выполнить `source env.sh` из корня проекта.
 - **MCAP** — формат записи сообщений. Файлы — `run/recordings/*.mcap`. Каталог задаёт `WAMV_RECORD_DIR`, запись отключает `WAMV_RECORD_DISABLE=1`.

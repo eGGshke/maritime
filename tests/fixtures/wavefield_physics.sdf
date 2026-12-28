@@ -2,7 +2,7 @@
 <sdf version="1.10">
   <world name="wavefield_test">
     <gravity>0 0 -9.8</gravity>
-    <plugin filename="libWavefieldControl.dylib" name="maritime::WavefieldControl">
+    <plugin filename="WavefieldControl" name="maritime::WavefieldControl">
       <gain>0.3</gain>
       <period>5</period>
       <direction>0</direction>
@@ -10,7 +10,7 @@
     </plugin>
     <model name="wamv">
       <link name="base_link"/>
-      <plugin filename="libSurface.dylib" name="maritime::Surface">
+      <plugin filename="Surface" name="maritime::Surface">
         <surface_id>left</surface_id>
         <link_name>base_link</link_name>
         <hull_length>4.9</hull_length>
@@ -25,7 +25,7 @@
           <topic>/gazebo/wavefield/parameters</topic>
         </wavefield>
       </plugin>
-      <plugin filename="libSurface.dylib" name="maritime::Surface">
+      <plugin filename="Surface" name="maritime::Surface">
         <surface_id>right</surface_id>
         <link_name>base_link</link_name>
         <hull_length>4.9</hull_length>

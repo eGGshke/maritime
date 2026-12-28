@@ -12,6 +12,7 @@ from pathlib import Path
 
 from websockets.sync.client import connect
 
+from tests import GAZEBO_COMMAND
 from tests.foxglove_bridge import FoxgloveTestClient, stop_process, PROTOCOL
 
 
@@ -33,8 +34,7 @@ def run_variant(group, variant, wind, seconds, directory):
             stack.callback(stop_process, process)
             return process
 
-        server = spawn(["gz", "sim", "-s", "-r", "-v", "2", "--render-engine-api-backend",
-                        "metal", env["WORLD"]])
+        server = spawn([*GAZEBO_COMMAND, env["WORLD"]])
         bridge = spawn([sys.executable, "-B", "bridge.py"])
         deadline = time.monotonic() + 30
         while True:

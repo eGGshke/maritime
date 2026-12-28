@@ -1,3 +1,5 @@
+import os
+import sys
 from pathlib import Path
 from xml.etree.ElementTree import parse
 
@@ -39,10 +41,18 @@ THRUST_TOPICS = (
     "/model/wamv/joint/right_engine_propeller_joint/cmd_thrust",
 )
 
-GAZEBO_COMMAND = (
-    "gz", "sim", "-s", "-r", "-v", "2",
-    "--render-engine-api-backend", "metal",
-)
+RENDER_BACKEND_ENV = "MARITIME_RENDER_BACKEND"
+DARWIN = "darwin"
+METAL = "metal"
+OPENGL = "opengl"
+GAZEBO_BASE_COMMAND = ("gz", "sim", "-s", "-r", "-v", "2", "--render-engine-api-backend")
+
+
+def gazebo_command(platform, backend=None):
+    return (*GAZEBO_BASE_COMMAND, backend or (METAL if platform == DARWIN else OPENGL))
+
+
+GAZEBO_COMMAND = gazebo_command(sys.platform, os.environ.get(RENDER_BACKEND_ENV))
 
 HEARTBEAT_INTERVAL = 0.05
 POLL_INTERVAL = 0.02

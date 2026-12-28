@@ -435,7 +435,7 @@
     </include>
 
     <!-- The wave field -->
-    <plugin filename="libWavefieldControl.dylib"
+    <plugin filename="WavefieldControl"
             name="maritime::WavefieldControl">
       <gain>0.3</gain>
       <period>5.0</period>
