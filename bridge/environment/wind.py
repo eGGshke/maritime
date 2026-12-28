@@ -1,4 +1,4 @@
-from gz.msgs10.wind_pb2 import Wind
+from bridge.gazebo import Wind
 
 from bridge.environment import (
     EAST_FIELD, NORTH_FIELD, FAILED, UNVERIFIED,

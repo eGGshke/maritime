@@ -2,7 +2,7 @@
 import foxglove
 from bridge.recording.session import record_event
 
-from gz.msgs10.battery_state_pb2 import BatteryState
+from bridge.gazebo import BatteryState
 
 from bridge.telemetry import (
     BATTERY_LABEL,

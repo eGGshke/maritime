@@ -2,7 +2,7 @@ import unittest
 from io import StringIO
 from unittest.mock import Mock
 
-from gz.msgs10.wind_pb2 import Wind
+from bridge.gazebo import Wind
 
 from bridge.config.environment import load_wind_baseline
 from bridge.environment.adapter import EnvironmentOperation

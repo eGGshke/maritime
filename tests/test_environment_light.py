@@ -1,9 +1,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from gz.msgs10.boolean_pb2 import Boolean
-from gz.msgs10.light_pb2 import Light
-from gz.msgs10.scene_pb2 import Scene
+from bridge.gazebo import Boolean, Light, Scene
 
 from bridge.environment.light import apply_light, scaled_light, light_scale
 

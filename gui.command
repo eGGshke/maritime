@@ -6,9 +6,9 @@ require_gui
 if [[ ! -r run/session.pid ]]; then exec ./start.command; fi
 read -r server bridge gui < run/session.pid
 if ! session_process "$server" "$WORLD"; then exec ./start.command; fi
-if session_process "$gui" 'gz sim -g -v'; then
+if session_gui_process "$gui"; then
     echo "Окно Gazebo уже открыто."
     exit 0
 fi
 echo "$server $bridge $$" > run/session.pid
-exec gz sim -g -v 3 --render-engine ogre2 --render-engine-api-backend "$MARITIME_RENDER_BACKEND"
+exec gz sim -g -v 3 --force-version "$MARITIME_GZ_SIM_VERSION" --render-engine ogre2 --render-engine-api-backend "$MARITIME_RENDER_BACKEND"

@@ -4,11 +4,7 @@ from multiprocessing import get_context
 from time import sleep
 from xml.etree.ElementTree import parse
 
-from gz.msgs10.boolean_pb2 import Boolean
-from gz.msgs10.empty_pb2 import Empty
-from gz.msgs10.light_pb2 import Light
-from gz.msgs10.scene_pb2 import Scene
-from gz.transport13 import Node
+from bridge.gazebo import Boolean, Empty, Light, Scene, Node
 
 from bridge.environment import (
     CONFIRMED, DIFFUSE_FIELD, FAILED, LIGHT_BASE_ERROR, LIGHT_BASE_PATH,

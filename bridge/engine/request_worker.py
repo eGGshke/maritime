@@ -2,9 +2,7 @@ import logging
 from multiprocessing import get_context
 from threading import Lock
 
-from gz.transport13 import Node
-from gz.msgs10.boolean_pb2 import Boolean
-from gz.msgs10.stringmsg_pb2 import StringMsg
+from bridge.gazebo import Node, Boolean, StringMsg
 
 from bridge.engine import (
     CONTROL_TOPICS, CONTROL_ERROR, IPC_ERROR,

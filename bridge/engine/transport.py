@@ -1,6 +1,6 @@
 import logging
 
-from gz.msgs10.empty_pb2 import Empty
+from bridge.gazebo import Empty
 
 from bridge.engine import (
     ADVERTISE_ERROR, ENGINES, HEARTBEAT_ERROR,

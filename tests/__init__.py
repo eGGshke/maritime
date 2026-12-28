@@ -45,14 +45,20 @@ RENDER_BACKEND_ENV = "MARITIME_RENDER_BACKEND"
 DARWIN = "darwin"
 METAL = "metal"
 OPENGL = "opengl"
-GAZEBO_BASE_COMMAND = ("gz", "sim", "-s", "-r", "-v", "2", "--render-engine-api-backend")
+FORCE_VERSION = "--force-version"
+RENDER_BACKEND_FLAG = "--render-engine-api-backend"
+SIM_VERSIONS = {DARWIN: "8", "linux": "10"}
+TRANSPORT_VERSIONS = {DARWIN: "13", "linux": "15"}
+GAZEBO_BASE_COMMAND = ("gz", "sim", "-s", "-r", "-v", "2")
 
 
 def gazebo_command(platform, backend=None):
-    return (*GAZEBO_BASE_COMMAND, backend or (METAL if platform == DARWIN else OPENGL))
+    return (*GAZEBO_BASE_COMMAND, FORCE_VERSION, SIM_VERSIONS[platform],
+            RENDER_BACKEND_FLAG, backend or (METAL if platform == DARWIN else OPENGL))
 
 
 GAZEBO_COMMAND = gazebo_command(sys.platform, os.environ.get(RENDER_BACKEND_ENV))
+GZ_TRANSPORT_VERSION = TRANSPORT_VERSIONS[sys.platform]
 
 HEARTBEAT_INTERVAL = 0.05
 POLL_INTERVAL = 0.02

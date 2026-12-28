@@ -29,10 +29,7 @@ def main():
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     os.environ["WAMV_PORT"] = str(port)
-    from gz.transport13 import Node
-    from gz.msgs10.boolean_pb2 import Boolean
-    from gz.msgs10.double_pb2 import Double
-    from gz.msgs10.world_control_pb2 import WorldControl
+    from bridge.gazebo import Node, Boolean, Double, WorldControl
 
     node = Node()
     props = [node.advertise(f"/model/wamv/joint/{side}_engine_propeller_joint/cmd_thrust",

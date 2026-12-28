@@ -24,6 +24,7 @@
 #include <string>
 
 #include <gz/common/Profiler.hh>
+#include <gz/common/Util.hh>
 #include <gz/plugin/Register.hh>
 #include <gz/rendering/Material.hh>
 #include <gz/rendering/RenderEngine.hh>

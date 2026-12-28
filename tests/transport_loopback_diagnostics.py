@@ -23,8 +23,7 @@ FAILURE = "Gazebo Transport: другое приложение не обнару
 
 
 def publish():
-    from gz.msgs10.double_pb2 import Double
-    from gz.transport13 import Node
+    from bridge.gazebo import Double, Node
 
     node = Node()
     publisher = node.advertise(TOPIC, Double)
@@ -36,8 +35,7 @@ def publish():
 def main():
     os.environ[PARTITION_ENV] = PARTITION_PREFIX + uuid.uuid4().hex
     os.environ[IP_ENV] = LOOPBACK
-    from gz.msgs10.double_pb2 import Double
-    from gz.transport13 import Node
+    from bridge.gazebo import Double, Node
 
     received = threading.Event()
 

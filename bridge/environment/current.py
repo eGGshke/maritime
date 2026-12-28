@@ -1,4 +1,4 @@
-from gz.msgs10.vector3d_pb2 import Vector3d
+from bridge.gazebo import Vector3d
 
 from bridge.environment import (
     EAST_FIELD, NORTH_FIELD, FAILED, UNVERIFIED,

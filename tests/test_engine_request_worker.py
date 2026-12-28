@@ -2,9 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
-from gz.msgs10.boolean_pb2 import Boolean
-from gz.msgs10.empty_pb2 import Empty
-from gz.msgs10.stringmsg_pb2 import StringMsg
+from bridge.gazebo import Boolean, Empty, StringMsg
 
 from bridge.engine import request_worker as worker_module
 from bridge.engine import transport as transport_module

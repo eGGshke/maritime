@@ -6,10 +6,12 @@ case "$MARITIME_OS" in
         export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
         export MARITIME_RENDER_BACKEND="${MARITIME_RENDER_BACKEND:-metal}"
         export MARITIME_LIBRARY_SUFFIX=.dylib
+        export MARITIME_GZ_SIM_VERSION=8 MARITIME_GZ_TRANSPORT_VERSION=13
         ;;
     Linux)
         export MARITIME_RENDER_BACKEND="${MARITIME_RENDER_BACKEND:-opengl}"
         export MARITIME_LIBRARY_SUFFIX=.so
+        export MARITIME_GZ_SIM_VERSION=10 MARITIME_GZ_TRANSPORT_VERSION=15
         ;;
     *)
         echo "Неподдерживаемая платформа: $MARITIME_OS" >&2
@@ -46,4 +48,17 @@ require_gui() {
         fi
         export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
     fi
+}
+
+# Jetty may run the native GUI executable instead of the gz CLI process.
+session_gui_process() {
+    session_process "$1" 'gz sim -g' || session_process "$1" 'gz-sim-gui'
+}
+
+# Restrict orphan cleanup to the configured world and server executable.
+is_world_server_command() {
+    local cmd="$1"
+    [[ "$cmd" == *" $WORLD" ]] &&
+        [[ "$cmd" == "gz sim -s "* || "$cmd" == */gz\ sim\ -s\ * ||
+           "$cmd" == gz-sim-server\ * || "$cmd" == */gz-sim-server\ * ]]
 }

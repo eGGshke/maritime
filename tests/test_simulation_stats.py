@@ -2,7 +2,7 @@ import unittest
 from functools import partial
 from unittest.mock import patch
 
-from gz.msgs10.world_stats_pb2 import WorldStatistics
+from bridge.gazebo import WorldStatistics
 
 from bridge.simulation import state
 from bridge.simulation.state import SimulationState

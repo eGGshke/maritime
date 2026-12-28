@@ -3,8 +3,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 from xml.etree import ElementTree as ET
 
-from gz.msgs10.double_pb2 import Double
-from gz.msgs10.model_pb2 import Model
+from bridge.gazebo import Double, Model
 
 from bridge.engine import state as state_module
 from bridge.engine.state import EngineSample, EngineSnapshot, EngineState, classify_state

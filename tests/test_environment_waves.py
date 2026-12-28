@@ -2,8 +2,7 @@ import math
 import unittest
 from unittest.mock import Mock
 
-from gz.msgs10.any_pb2 import Any
-from gz.msgs10.param_pb2 import Param
+from bridge.gazebo import Any, Param
 
 from bridge.environment.adapter import EnvironmentOperation
 from bridge.environment.state import EnvironmentState

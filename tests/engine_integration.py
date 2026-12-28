@@ -8,7 +8,7 @@ import unittest
 
 from websockets.sync.client import connect
 
-from tests import (ACCEPTED, GAZEBO_COMMAND, LEFT, MAIN_MODULE, OFF, REJECTED, RIGHT,
+from tests import (ACCEPTED, GAZEBO_COMMAND, GZ_TRANSPORT_VERSION, LEFT, MAIN_MODULE, OFF, REJECTED, RIGHT,
                    STARTUP_TIMEOUT, STATE_TIMEOUT, WATCHDOG_TIMEOUT, WORLD_CONTROL, WORLD_ENV,
                    configured_thrusts)
 from tests.foxglove_bridge import BridgeTestCase, FoxgloveTestClient, PROTOCOL, ROOT, stop_process
@@ -41,7 +41,7 @@ CLIENT_OPEN_TIMEOUT = 2
 CLIENT_CLOSE_TIMEOUT = 1
 PROBE_FRESH_NS = 500_000_000
 PAUSE_REQUEST_TIMEOUT = 5
-PAUSE_COMMAND = ("gz", "service", "-s", WORLD_CONTROL, "--reqtype", "gz.msgs.WorldControl",
+PAUSE_COMMAND = ("gz", "service", "--force-version", GZ_TRANSPORT_VERSION, "-s", WORLD_CONTROL, "--reqtype", "gz.msgs.WorldControl",
                  "--reptype", "gz.msgs.Boolean", "--timeout", "3000", "--req")
 PAUSE_PAYLOADS = {True: "pause: true", False: "pause: false"}
 PAUSE_REPLY = "data: true"

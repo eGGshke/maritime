@@ -3,8 +3,7 @@ from threading import Lock
 from time import monotonic_ns
 
 import foxglove
-from gz.msgs10.any_pb2 import Any
-from gz.msgs10.param_pb2 import Param
+from bridge.gazebo import Any, Param
 
 from bridge import SIM_TIME_FIELD
 from bridge.config.environment import finite_number

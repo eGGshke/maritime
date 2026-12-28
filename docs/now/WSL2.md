@@ -1,16 +1,24 @@
 # Развёртывание Maritime на Windows (WSL2) и macOS
 
 Используется один репозиторий с одинаковыми SDF, параметрами двигателей,
-физикой, мостом и раскладкой Foxglove. Различаются только системные
-зависимости, формат динамических библиотек и графический API.
+физическими параметрами, мостом и раскладкой Foxglove. Различаются системные
+зависимости, версии Gazebo, формат динамических библиотек и графический API.
+Для WSL2 целевая версия Ubuntu только 26.04 (Resolute); отдельное окружение
+Ubuntu предыдущих версий не требуется. Harmonic не предоставляет
+официальных бинарных пакетов для Resolute, поэтому выбран Jetty LTS.
+Текущая сборка Harmonic на macOS сохраняется.
 
 | | macOS (существующее окружение) | Windows через WSL2 |
 |---|---|---|
-| ОС | macOS Apple Silicon | Ubuntu 24.04 LTS amd64 |
-| Gazebo | Harmonic / Sim 8 | Harmonic / Sim 8 |
+| ОС | macOS Apple Silicon | Ubuntu 26.04 LTS amd64 |
+| Gazebo | Harmonic / Sim 8 | Jetty / Sim 10 |
+| Gazebo Transport | 13 | 15 |
+| Gazebo Msgs | 10 | 12 |
+| SDFormat | 14 | 16 |
+| Qt | Qt 5 | Qt 6 |
 | Графический API OGRE2 | Metal | OpenGL (GLSL), WSLg |
 | Библиотеки проекта | `build/lib*.dylib` | `build/lib*.so` |
-| Python | Homebrew Python с Gazebo bindings | Системный Python 3.12 с apt bindings |
+| Python | Homebrew Python с Gazebo bindings | Системный Python 3.14 с apt bindings |
 | Foxglove | Desktop на macOS | Desktop на Windows |
 
 ## 1. Подготовка Windows
@@ -19,13 +27,13 @@
 приложений Linux). В PowerShell выполнить:
 
 ```powershell
-wsl --install -d Ubuntu-24.04
 wsl --update
+wsl --install -d Ubuntu-26.04
 wsl -l -v
 ```
 
 Если система попросит, перезагрузить Windows. Если Ubuntu работает в режиме
-WSL1, переключить её: `wsl --set-version Ubuntu-24.04 2`.
+WSL1, переключить её: `wsl --set-version Ubuntu-26.04 2`.
 Открыть Ubuntu и создать обычного пользователя Linux.
 
 ## 2. Установка и сборка
@@ -42,10 +50,13 @@ WSL1, переключить её: `wsl --set-version Ubuntu-24.04 2`.
 ./build.command
 ```
 
-Установщик подключает официальный репозиторий OSRF, устанавливает Gazebo
-Harmonic, Python bindings, компилятор и инструменты. Виртуальное окружение
-создаётся системным Python с `--system-site-packages`, чтобы импортировать
-`gz.transport13` и `gz.msgs10`. Остальные пакеты устанавливаются из
+Установщик принимает только Ubuntu 26.04 amd64. Он подключает официальный
+репозиторий OSRF (`resolute`), устанавливает Gazebo Jetty, Python bindings
+`python3-gz-transport15` и `python3-gz-msgs12`, компилятор и инструменты.
+Виртуальное окружение создаётся системным Python с `--system-site-packages`.
+Модуль `bridge/gazebo/__init__.py` выбирает Python bindings соответствующей
+коллекции; код моста использует оригинальные типы сообщений и Node.
+Остальные пакеты устанавливаются из
 `requirements.txt`. Повторный запуск использует совместимое окружение.
 Если скопированное `.venv` несовместимо, установщик просит переименовать
 его, не удаляя самостоятельно. Для сборки используется до четырёх
@@ -54,6 +65,9 @@ Harmonic, Python bindings, компилятор и инструменты. Ви�
 Установщик не предназначен для macOS, WSL1, Windows ARM64 или других
 дистрибутивов. Для macOS остаются прежние зависимости Homebrew;
 `./build.command` использует Qt 5 Homebrew и Metal по умолчанию.
+CMake выбирает полный согласованный набор версий для текущей ОС.
+Команды запуска явно выбирают Sim 8/10 через `--force-version`, чтобы
+не загрузить плагины из несовместимой коллекции.
 
 ## 3. Запуск
 
@@ -69,7 +83,7 @@ ws://127.0.0.1:8766
 ```
 
 Импортировать файл `foxglove/WAM-V.json` (доступен из Windows через
-`\\wsl.localhost\Ubuntu-24.04\home\<пользователь>\...`).
+`\\wsl.localhost\Ubuntu-26.04\home\<пользователь>\...`).
 При стандартной конфигурации WSL2 Windows может подключаться к Linux
 сервису по localhost. Мост и Gazebo Transport остаются привязаны к loopback;
 доступ с других компьютеров не открывается.
@@ -106,8 +120,8 @@ ctest --test-dir build --output-on-failure
 .venv/bin/python check.py
 .venv/bin/python -m tests.foxglove_services_diagnostics
 source env.sh
-gz topic -e -t /gazebo/wavefield/visual -d 5
-gz topic -e -t /gazebo/wavefield/physics -d 5
+gz topic --force-version "$MARITIME_GZ_TRANSPORT_VERSION" -e -t /gazebo/wavefield/visual -d 5
+gz topic --force-version "$MARITIME_GZ_TRANSPORT_VERSION" -e -t /gazebo/wavefield/physics -d 5
 ```
 
 Приёмка в WSL2:
@@ -123,10 +137,13 @@ gz topic -e -t /gazebo/wavefield/physics -d 5
 Автоматические тесты платформы проверяют выбор API для обеих ОС,
 наличие обеих пар шейдеров и независимость SDF от формата библиотек.
 C++ тест загружает системы по SDF через Gazebo SystemLoader.
-Фактическая компиляция и отрисовка OpenGL в WSL2 требуют запуска
-на Windows; проверка на macOS сама по себе не подтверждает эту часть.
+Тесты Python также проверяют выбор bindings и корректную обработку
+отсутствия пакета Jetty. На WSL2 требуется фактическая компиляция C++
+с Jetty, проверка загрузки плагинов, транспорта и отрисовки OpenGL.
+Результаты работы физических систем на Sim 10 могут отличаться от Sim 8;
+применимость параметров сопротивления и плавучести проверить на стенде.
 
-### Результат локальной проверки (28.12.2026)
+### Результат локальной проверки исходной адаптации (28.12.2026)
 
 - macOS: сборка успешна, CTest 4/4 (включая загрузку всех шести
   системных плагинов через платформонезависимые имена), Python unittest 87/87.
@@ -139,6 +156,14 @@ C++ тест загружает системы по SDF через Gazebo System
   перезапускался, отрисовка Metal и OpenGL не проверялась.
 - WSL2: установка, сборка и сквозные сценарии ещё должны быть выполнены
   на целевой машине. В текущем окружении Windows/WSL2 недоступен.
+
+### Повторная проверка после перехода на Ubuntu 26.04 / Jetty
+
+- macOS (Harmonic): сборка успешна, CTest 4/4, Python unittest 91/91.
+  Проверен явный выбор Sim 8 и Transport 13 в командах запуска.
+- Jetty: в тестах подтверждён выбор версий Sim 10, Transport 15 и
+  пространств имён Python, но сами бинарные библиотеки Jetty на WSL2
+  не запускались. Сквозной сценарий транспорта повторно не запускался.
 
 ## 5. Диагностика
 
@@ -164,9 +189,11 @@ C++ тест загружает системы по SDF через Gazebo System
 - Логи: `run/server.log`, `run/gui.log`, `run/bridge.log`.
   Записи MCAP и параметры среды остаются на прежних путях.
 
-Официальные инструкции: [Gazebo Harmonic](https://gazebosim.org/docs/harmonic/install_ubuntu/),
-[Gazebo Python bindings](https://gazebosim.org/api/transport/13/python.html),
-[установка WSL](https://learn.microsoft.com/windows/wsl/install),
+Официальные инструкции: [Gazebo Jetty](https://gazebosim.org/docs/jetty/install_ubuntu/),
+[состав коллекции Jetty](https://gazebosim.org/docs/jetty/install/),
+[Jetty Python bindings](https://gazebosim.org/api/transport/15/python.html),
+[Gazebo Harmonic для macOS](https://gazebosim.org/docs/harmonic/install/),
+[установка Ubuntu 26.04 в WSL2](https://ubuntu.com/wsl/docs/stable/howto/install-ubuntu-wsl2/),
 [WSLg](https://learn.microsoft.com/windows/wsl/tutorials/gui-apps),
 [сеть WSL](https://learn.microsoft.com/windows/wsl/networking).
 

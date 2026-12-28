@@ -2,7 +2,7 @@ import unittest
 from io import StringIO
 from unittest.mock import Mock
 
-from gz.msgs10.vector3d_pb2 import Vector3d
+from bridge.gazebo import Vector3d
 
 from bridge.config.environment import load_current_baseline
 from bridge.environment.adapter import EnvironmentOperation

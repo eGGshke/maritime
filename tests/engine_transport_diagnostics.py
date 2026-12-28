@@ -2,10 +2,7 @@ import argparse
 import time
 from threading import Event, Lock, Thread
 
-from gz.msgs10.boolean_pb2 import Boolean
-from gz.msgs10.stringmsg_pb2 import StringMsg
-from gz.msgs10.world_stats_pb2 import WorldStatistics
-from gz.transport13 import Node
+from bridge.gazebo import Boolean, StringMsg, WorldStatistics, Node
 
 from bridge.engine.transport import EngineTransport
 from tests import CONTROL_TOPICS, REQUEST_TIMEOUT_MS, WORLD_STATS

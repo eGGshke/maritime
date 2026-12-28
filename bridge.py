@@ -14,10 +14,7 @@ from bridge.environment.waves import WavesAdapter
 from bridge.environment.light import LightAdapter, load_light_baseline
 from bridge.environment.wind import WindAdapter
 
-from gz.msgs10.battery_state_pb2 import BatteryState
-from gz.msgs10.pose_v_pb2 import Pose_V
-from gz.msgs10.world_stats_pb2 import WorldStatistics
-from gz.transport13 import Node
+from bridge.gazebo import BatteryState, Pose_V, WorldStatistics, Node
 
 from bridge.config.environment import load_current_baseline
 from bridge.environment import CURRENT, CURRENT_SETUP_ERROR

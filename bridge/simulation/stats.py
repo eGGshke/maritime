@@ -1,4 +1,4 @@
-from gz.msgs10.world_stats_pb2 import WorldStatistics
+from bridge.gazebo import WorldStatistics
 
 from bridge import NS_PER_SECOND
 from bridge.simulation.state import SimulationState

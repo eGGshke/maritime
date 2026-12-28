@@ -54,10 +54,7 @@ def probe_worker(connection, partition):
     # Gazebo Transport читает раздел при создании первого Node в процессе.
     os.environ[PARTITION_ENV] = partition
     os.environ[IP_ENV] = LOCAL_IP
-    from gz.transport13 import Node
-    from gz.msgs10.double_pb2 import Double
-    from gz.msgs10.model_pb2 import Model
-    from gz.msgs10.world_stats_pb2 import WorldStatistics
+    from bridge.gazebo import Node, Double, Model, WorldStatistics
 
     node = Node()
     lock = Lock()

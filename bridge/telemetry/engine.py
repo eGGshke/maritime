@@ -3,8 +3,7 @@ from functools import partial
 import foxglove
 from bridge.recording.session import record_event
 
-from gz.msgs10.double_pb2 import Double
-from gz.msgs10.model_pb2 import Model
+from bridge.gazebo import Double, Model
 
 from bridge import NS_PER_SECOND, SIM_TIME_FIELD, STATUS_FIELD, SUBSCRIPTION_ERROR
 from bridge.engine import ENGINES, VELOCITY_FRESH_LIMIT_NS, ZERO_SPEED_RAD_S

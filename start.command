@@ -44,7 +44,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-server_args=(-s -r -v 3 --render-engine-api-backend "$MARITIME_RENDER_BACKEND")
+server_args=(-s -r -v 3 --force-version "$MARITIME_GZ_SIM_VERSION" --render-engine-api-backend "$MARITIME_RENDER_BACKEND")
 if [[ "$headless" == true && "$MARITIME_OS" == Linux ]]; then
     server_args+=(--headless-rendering)
 fi
@@ -56,7 +56,7 @@ bridge=$!
 pids+=("$bridge")
 gui=0
 if [[ "$headless" == false ]]; then
-    gz sim -g -v 3 --render-engine ogre2 --render-engine-api-backend "$MARITIME_RENDER_BACKEND" >"$log/gui.log" 2>&1 &
+    gz sim -g -v 3 --force-version "$MARITIME_GZ_SIM_VERSION" --render-engine ogre2 --render-engine-api-backend "$MARITIME_RENDER_BACKEND" >"$log/gui.log" 2>&1 &
     gui=$!
     pids+=("$gui")
 fi
@@ -75,7 +75,7 @@ done
 "$python" check.py
 if [[ "$log" == test ]]; then
     sleep 7
-    gz service -s /gui/screenshot --reqtype gz.msgs.StringMsg --reptype gz.msgs.Boolean --timeout 6000 --req "data: \"$PWD/test\""
+    gz service --force-version "$MARITIME_GZ_TRANSPORT_VERSION" -s /gui/screenshot --reqtype gz.msgs.StringMsg --reptype gz.msgs.Boolean --timeout 6000 --req "data: \"$PWD/test\""
     sleep 2
     exit 0
 fi

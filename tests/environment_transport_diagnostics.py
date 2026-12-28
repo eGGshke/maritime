@@ -12,8 +12,7 @@ SUBSCRIBE = "subscribe"
 
 
 def publish():
-    from gz.msgs10.double_pb2 import Double
-    from gz.transport13 import Node
+    from bridge.gazebo import Double, Node
     node = Node()
     publisher = node.advertise(TOPIC, Double)
     for _ in range(50):
@@ -23,8 +22,7 @@ def publish():
 
 def subscribe():
     from threading import Event
-    from gz.msgs10.double_pb2 import Double
-    from gz.transport13 import Node
+    from bridge.gazebo import Double, Node
     received = Event()
     node = Node()
     assert node.subscribe(Double, TOPIC, lambda msg: received.set())

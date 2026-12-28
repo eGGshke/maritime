@@ -4,7 +4,6 @@ cd -P "$(dirname "$0")"
 source env.sh
 
 ORPHAN_PARENT_PID=1
-SERVER_COMMAND='gz sim -s '
 STOP_GRACE_SECONDS=2
 
 stop_if_matching() {
@@ -18,7 +17,7 @@ orphan_server_matches() {
     [[ "$pid" =~ ^[0-9]+$ ]] || return 1
     process=$(ps -ww -p "$pid" -o uid=,ppid=,command= 2>/dev/null) || return 1
     read -r uid ppid command <<< "$process"
-    [[ "$uid" == "$EUID" && "$ppid" == "$ORPHAN_PARENT_PID" && "$command" == "$SERVER_COMMAND"* && "$command" == *" $WORLD" ]]
+    [[ "$uid" == "$EUID" && "$ppid" == "$ORPHAN_PARENT_PID" ]] && is_world_server_command "$command"
 }
 
 stop_orphan_server() {
@@ -34,7 +33,7 @@ stop_orphan_server() {
 }
 
 if [[ -r run/session.pid ]] && read -r server bridge gui < run/session.pid; then
-    stop_if_matching "$gui" 'gz sim -g -v'
+    if session_gui_process "$gui"; then kill -TERM "$gui" 2>/dev/null || true; fi
     stop_if_matching "$bridge" "$PWD/bridge.py"
     stop_if_matching "$server" "$WORLD"
 fi
@@ -43,7 +42,7 @@ fi
 processes=$(ps -e -ww -o pid=,ppid=,command=)
 failed=0
 while read -r pid ppid command; do
-    if [[ "$ppid" == "$ORPHAN_PARENT_PID" && "$command" == "$SERVER_COMMAND"* && "$command" == *" $WORLD" ]]; then
+    if [[ "$ppid" == "$ORPHAN_PARENT_PID" ]] && is_world_server_command "$command"; then
         stop_orphan_server "$pid" || failed=1
     fi
 done <<< "$processes"

@@ -41,13 +41,7 @@ class DriveIntegrationTest(unittest.TestCase):
                 PARTITION_PREFIX + uuid.uuid4().hex
         )
 
-        from gz.transport13 import Node
-        from gz.msgs10.boolean_pb2 import Boolean
-        from gz.msgs10.double_pb2 import Double
-        from gz.msgs10.empty_pb2 import Empty
-        from gz.msgs10.stringmsg_pb2 import StringMsg
-        from gz.msgs10.world_control_pb2 import WorldControl
-        from gz.msgs10.world_stats_pb2 import WorldStatistics
+        from bridge.gazebo import Node, Boolean, Double, Empty, StringMsg, WorldControl, WorldStatistics
 
         node = Node()
         mutex = Lock()

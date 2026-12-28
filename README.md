@@ -2,7 +2,7 @@
 
 Стенд моделирования катера **WAM-V** (Wave Adaptive Modular Vessel) в Gazebo. Python-мост связывает физическую модель с Foxglove Desktop для управления, наблюдения и записи опытов. [План проекта](docs/now/README.md) · [Варианты архитектуры](docs/README.md) · [БЭКТ — бортовая электронная комплектация](docs/now/BEKT.md)
 
-**Стек** — macOS / Apple Silicon / Metal или Windows / WSL2 / Ubuntu 24.04 amd64 / OpenGL, Gazebo Harmonic (Sim 8), C++17, CMake, Python (системный для Gazebo bindings), Foxglove SDK, TypeScript для метрик. Gazebo Transport 13 передаёт Protobuf, Foxglove WebSocket — JSON. Проверки — Python unittest, C++ и [интеграционные сценарии](tests/).
+**Стек** — macOS / Apple Silicon / Metal или Windows / WSL2 / Ubuntu 26.04 amd64 / OpenGL, Gazebo Harmonic (Sim 8) на macOS и Gazebo Jetty (Sim 10) на WSL2, C++17, CMake, Python (системный для Gazebo bindings), Foxglove SDK, TypeScript для метрик. Gazebo Transport 13 (macOS) / 15 (WSL2) передаёт Protobuf, Foxglove WebSocket — JSON. Проверки — Python unittest, C++ и [интеграционные сценарии](tests/).
 
 ## Быстрый старт
 
