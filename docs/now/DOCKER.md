@@ -117,19 +117,42 @@ Windows. Порты всех сервисов разделены; не запу�
 
 ## GUI Gazebo в WSLg (необязательно)
 
-Без дополнительных настроек симулятор работает без окна, с программным
-OpenGL (`MARITIME_SOFTWARE_RENDERING=1` по умолчанию). Для WSLg предусмотрен
-отдельный override, использующий X11 и GPU-устройство `/dev/dxg`:
+Обычный `compose.yaml` запускает симулятор без окна с программным OpenGL.
+Для окна Gazebo и аппаратного ускорения добавьте `compose.wslg.yaml`.
+В Ubuntu должны быть доступны WSLg, `DISPLAY`, `/mnt/wslg/.X11-unix`,
+`/dev/dxg` и `/usr/lib/wsl`. Последний каталог подключается целиком только
+для чтения, включая библиотеки и драйверы Windows.
 
 ```bash
-docker compose stop simulator
-docker compose -f compose.yaml -f compose.wslg.yaml up -d --build simulator
+# Запустить Gazebo с GPU и ROS 2 из корня проекта
+docker compose -f compose.yaml -f compose.wslg.yaml up -d simulator ros2
+
+# Проверить OpenGL внутри контейнера
+docker compose exec simulator glxinfo -B | grep -E 'Accelerated|OpenGL renderer'
+
+# После появления сцены проверить драйвер самого Gazebo
+docker compose exec simulator sh -c 'grep -E "GL_VENDOR|GL_RENDERER" ~/.gz/rendering/ogre2.log'
 ```
 
-Требуются работающие WSLg, `DISPLAY`, `/mnt/wslg/.X11-unix`,
-`/usr/lib/wsl/lib` и `/dev/dxg` в Ubuntu. При необходимости можно включить
-программный режим `MARITIME_SOFTWARE_RENDERING=1` даже с GUI. Реальная
-отрисовка и доступ к GPU требуют проверки на целевой машине.
+В режиме GPU ожидаются `Accelerated: yes` и `GL_RENDERER = D3D12 (...)`
+с названием видеокарты. Для WSLg по умолчанию действует
+`MARITIME_SOFTWARE_RENDERING=0`. Compose выбирает файл из `docker/wslg/`,
+который задаёт драйвер Mesa для всего контейнера, включая `docker compose exec`.
+
+Если D3D12 недоступен, запустите окно с программным рендерером `llvmpipe`.
+Команда перезапустит только симулятор. Предварительно завершите текущий опыт.
+
+```bash
+# Перейти на CPU
+MARITIME_SOFTWARE_RENDERING=1 docker compose -f compose.yaml -f compose.wslg.yaml up -d --no-deps simulator
+
+# Вернуться на GPU
+MARITIME_SOFTWARE_RENDERING=0 docker compose -f compose.yaml -f compose.wslg.yaml up -d --no-deps simulator
+```
+
+Для постоянного выбора режима задайте переменную в `.env`. Пересборка образа
+при смене режима не требуется. При каждом `up` для GUI указывайте оба файла
+Compose, иначе симулятор вернётся к запуску без окна.
 
 ## Журналы, записи и остановка
 

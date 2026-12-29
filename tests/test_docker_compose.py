@@ -13,6 +13,14 @@ ROOT = Path(__file__).resolve().parents[1]
 ENV_FILE = ROOT / ".env.example"
 COMPOSE_FILE = ROOT / "compose.yaml"
 WSLG_FILE = ROOT / "compose.wslg.yaml"
+SOFTWARE_RENDERING = "MARITIME_SOFTWARE_RENDERING"
+LIBGL_SOFTWARE = "LIBGL_ALWAYS_SOFTWARE"
+GALLIUM_DRIVER = "GALLIUM_DRIVER"
+WSL_GPU = "/dev/dxg"
+WSL_ROOT = "/usr/lib/wsl"
+WSL_LIB = "/usr/lib/wsl/lib"
+WSL_RENDERERS = (({}, "0", "d3d12"), ({SOFTWARE_RENDERING: "0"}, "0", "d3d12"),
+                 ({SOFTWARE_RENDERING: "1"}, "1", "llvmpipe"))
 DOCKER = "docker"
 SIMULATOR = "simulator"
 ROS2 = "ros2"
@@ -56,7 +64,7 @@ class DockerComposeTest(unittest.TestCase):
         env = os.environ.copy()
         # Не используем реальные IP, порты и настройки локального оператора в тестах.
         names = {line.partition("=")[0] for line in ENV_FILE.read_text().splitlines() if "=" in line and not line.startswith("#")}
-        for name in names | {"COMPOSE_FILE", "COMPOSE_PROFILES", "COMPOSE_ENV_FILES", "MARITIME_SOFTWARE_RENDERING"}:
+        for name in names | {"COMPOSE_FILE", "COMPOSE_PROFILES", "COMPOSE_ENV_FILES", SOFTWARE_RENDERING}:
             env.pop(name, None)
         env.update(overrides or {})
         args = [self.docker, "compose", "--env-file", str(ENV_FILE), "-f", str(COMPOSE_FILE), "--profile", MAVLINK]
@@ -79,6 +87,9 @@ class DockerComposeTest(unittest.TestCase):
         self.assertEqual(services[MAVLINK][ENVIRONMENT]["MAVLINK_PWM_MIN"], "1000")
         self.assertEqual(services[MAVLINK][ENVIRONMENT]["MAVLINK_PWM_MAX"], "2000")
         self.assertEqual(services[SIMULATOR][ENVIRONMENT]["WAMV_PORT"], "8766")
+        self.assertEqual(services[SIMULATOR][ENVIRONMENT][LIBGL_SOFTWARE], "1")
+        self.assertNotIn(GALLIUM_DRIVER, services[SIMULATOR][ENVIRONMENT])
+        self.assertNotIn("devices", services[SIMULATOR])
         self.assertEqual(services[ROS2][ENVIRONMENT]["RMW_IMPLEMENTATION"], "rmw_cyclonedds_cpp")
         self.assertEqual(services[ROS2][ENVIRONMENT]["ROS_STATIC_PEERS"], "192.168.1.10")
         command = [arg.replace("$$", "$") for arg in services[ROS2][COMMAND]]
@@ -98,10 +109,25 @@ class DockerComposeTest(unittest.TestCase):
     def test_wslg_override_preserves_simulator_volume_and_switches_command(self):
         service = self.config(wslg=True)[SERVICES][SIMULATOR]
         self.assertEqual(service[COMMAND], ["./start.command"])
-        targets = {volume["target"] for volume in service["volumes"]}
+        targets = {volume["target"]: volume for volume in service["volumes"]}
         self.assertIn("/opt/maritime/run", targets)
         self.assertIn("/tmp/.X11-unix", targets)
+        self.assertEqual(targets[WSL_ROOT]["source"], WSL_ROOT)
+        self.assertTrue(targets[WSL_ROOT]["read_only"])
+        self.assertNotIn(WSL_LIB, targets)
+        self.assertEqual(service[ENVIRONMENT]["LD_LIBRARY_PATH"], WSL_LIB)
+        self.assertTrue(any(device["source"] == device["target"] == WSL_GPU for device in service["devices"]))
         self.assertEqual(service[ENVIRONMENT]["QT_QPA_PLATFORM"], "xcb")
+
+    def test_wslg_selects_matching_mesa_driver_only_for_simulator(self):
+        for overrides, software, driver in WSL_RENDERERS:
+            with self.subTest(overrides=overrides):
+                services = self.config(wslg=True, overrides=overrides)[SERVICES]
+                env = services[SIMULATOR][ENVIRONMENT]
+                self.assertEqual(env[LIBGL_SOFTWARE], software)
+                self.assertEqual(env[GALLIUM_DRIVER], driver)
+                for name in (ROS2, MAVLINK):
+                    self.assertNotIn(GALLIUM_DRIVER, services[name][ENVIRONMENT])
 
 
 class MavlinkEntrypointTest(unittest.TestCase):

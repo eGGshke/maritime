@@ -2,6 +2,9 @@
 services:
   simulator:
     command: ["./start.command"]
+    # Выбирать драйвер вместе с LIBGL_ALWAYS_SOFTWARE: 0 — d3d12, 1 — llvmpipe.
+    env_file:
+      - ./docker/wslg/software-${MARITIME_SOFTWARE_RENDERING:-0}.env
     environment:
       DISPLAY: ${DISPLAY:-:0}
       QT_QPA_PLATFORM: xcb
@@ -9,6 +12,6 @@ services:
       LD_LIBRARY_PATH: /usr/lib/wsl/lib
     volumes:
       - /mnt/wslg/.X11-unix:/tmp/.X11-unix:ro
-      - /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro
+      - /usr/lib/wsl:/usr/lib/wsl:ro
     devices:
       - /dev/dxg:/dev/dxg
