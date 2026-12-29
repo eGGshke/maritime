@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from xml.etree import ElementTree
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +35,17 @@ LOOPBACK = "127.0.0.1"
 SERVICE_FILTER = "service_whitelist:=[^/mavros/cmd/command$]"
 CAPABILITIES = "capabilities:=[services,connectionGraph]"
 READ_ONLY_CAPABILITIES = "capabilities:=[connectionGraph]"
+DDS_URI = "CYCLONEDDS_URI"
+DDS_INTERFACE_TYPE = "ROS_DDS_INTERFACE_TYPE"
+DDS_INTERFACE = "ROS_DDS_INTERFACE"
+DDS_INTERFACE_PATH = "Domain/General/Interfaces/NetworkInterface"
+DDS_INTERFACE_CASES = (
+    ({}, {"address": "192.168.1.30"}),
+    ({DDS_INTERFACE_TYPE: "", DDS_INTERFACE: ""}, {"address": "192.168.1.30"}),
+    ({DDS_INTERFACE_TYPE: "address", DDS_INTERFACE: "192.0.2.30"}, {"address": "192.0.2.30"}),
+    ({DDS_INTERFACE_TYPE: "name", DDS_INTERFACE: "eth1"}, {"name": "eth1"}),
+    ({DDS_INTERFACE_TYPE: "autodetermine", DDS_INTERFACE: "true"}, {"autodetermine": "true"}),
+)
 SKIP = "Docker Compose v2 не установлен"
 CONFIG_TIMEOUT_S = 20
 ENTRYPOINT = ROOT / "docker" / "mavlink-entrypoint.sh"
@@ -105,6 +117,18 @@ class DockerComposeTest(unittest.TestCase):
         self.assertEqual(service[ENVIRONMENT]["ROS_STATIC_PEERS"], overrides["ROS_STATIC_PEERS"])
         self.assertIn("port:=18000", service[COMMAND])
         self.assertIn(READ_ONLY_CAPABILITIES, service[COMMAND])
+
+    def test_dds_interface_is_configurable_and_inherited_only_by_ros2(self):
+        for overrides, expected in DDS_INTERFACE_CASES:
+            with self.subTest(overrides=overrides):
+                services = self.config(wslg=True, overrides=overrides)[SERVICES]
+                config = ElementTree.fromstring(services[ROS2][ENVIRONMENT][DDS_URI])
+                self.assertEqual(config.tag, "CycloneDDS")
+                interfaces = config.findall(DDS_INTERFACE_PATH)
+                self.assertEqual(len(interfaces), 1)
+                self.assertEqual(interfaces[0].attrib, expected)
+                for name in (SIMULATOR, MAVLINK):
+                    self.assertNotIn(DDS_URI, services[name][ENVIRONMENT])
 
     def test_wslg_override_preserves_simulator_volume_and_switches_command(self):
         service = self.config(wslg=True)[SERVICES][SIMULATOR]

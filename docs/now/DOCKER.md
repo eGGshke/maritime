@@ -80,6 +80,31 @@ docker compose --profile mavlink run --rm mavlink \
 удалённым ROS2 используются `ROS_DOMAIN_ID`, `ROS_AUTOMATIC_DISCOVERY_RANGE`
 и `ROS_STATIC_PEERS` из `.env` (несколько peer-адресов через `;`).
 
+Cyclone DDS должен использовать интерфейс локальной сети, через который
+доступен MAVROS. При нескольких адаптерах WSL2 автоматический выбор может
+объявить адрес другой сети и не обнаружить удалённые ноды. Compose задаёт
+`CYCLONEDDS_URI` для всего контейнера `ros2`, включая клиенты `docker compose exec`.
+По умолчанию выбран локальный IP `192.168.1.30`, а не имя `eth1` — имя
+интерфейса может измениться после перезапуска WSL2. В `.env` доступны варианты:
+
+| `ROS_DDS_INTERFACE_TYPE` | `ROS_DDS_INTERFACE` | Назначение |
+|---|---|---|
+| `address` (по умолчанию) | `192.168.1.30` | Выбор по локальному IP WSL2, полученному из `ip route get 192.168.1.10` |
+| `name` | `eth1` | Привязка к конкретному интерфейсу по имени |
+| `autodetermine` | `true` | Автоматический выбор Cyclone DDS, если нет конфликтующих адаптеров |
+
+IP интерфейса должен принадлежать локальному компьютеру, а не удалённому
+MAVROS (`ROS_STATIC_PEERS`). Если `.env` создан до появления этих параметров,
+Compose использует указанный выше адрес по умолчанию. После изменения `.env`
+достаточно пересоздать контейнер ROS2 без сборки образа и остановки Gazebo:
+
+```bash
+docker compose up -d --force-recreate --no-deps ros2
+docker compose exec ros2 printenv CYCLONEDDS_URI
+```
+
+Справка: [выбор сетевого интерфейса Cyclone DDS](https://cyclonedds.io/docs/cyclonedds/latest/config/network_interfaces.html).
+
 Диагностика из контейнера:
 
 ```bash
