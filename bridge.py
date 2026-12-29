@@ -52,6 +52,7 @@ from bridge.telemetry.engine import EngineTelemetry
 from bridge.telemetry.pose import on_pose
 from bridge.metrics import METRICS_SCHEMA, METRICS_TOPIC
 from bridge.metrics.environment import EnvironmentMetrics
+from bridge.visualization.schema import display_schema
 from bridge.network.telemetry import start_telemetry_server
 from bridge.recording import RECORDING_STATE_TOPIC, ENABLED
 from bridge.recording.session import start_recording, record_event
@@ -116,7 +117,7 @@ if __name__ == MAIN_MODULE:
         engine_telemetry = EngineTelemetry(controller)
         engine_telemetry.subscribe(node)
         metrics = EnvironmentMetrics(engine_state=engine_telemetry.snapshot)
-        metrics_channel = foxglove.Channel(METRICS_TOPIC, schema=METRICS_SCHEMA)
+        metrics_channel = foxglove.Channel(METRICS_TOPIC, schema=display_schema(METRICS_SCHEMA))
 
         state_channel = foxglove.Channel(SIM_STATE_TOPIC, schema=STATE_SCHEMA)
         environment_telemetry = EnvironmentTelemetry(environment_controller)

@@ -9,10 +9,12 @@ for arg in "$@"; do
     case "$arg" in
         --pnp-off) variant=pnp_false ;;
         --regenerate) regenerate=true ;;
-        --help) echo "Использование: ./start-p008.command [--pnp-off] [--regenerate]"; exit 0 ;;
+        --client=*) MARITIME_CLIENT="${arg#--client=}" ;;
+        --help) echo "Использование: ./start-p008.command [--pnp-off] [--regenerate] [--client=foxglove|lichtblick|lichtblick-web|none]"; exit 0 ;;
         *) echo "Неизвестный параметр: $arg. См. --help." >&2; exit 2 ;;
     esac
 done
+configure_viewer
 require_gui
 python=.venv/bin/python
 if [[ ! -x "$python" ]]; then

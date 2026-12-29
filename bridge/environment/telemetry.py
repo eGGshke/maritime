@@ -2,6 +2,7 @@ from time import monotonic_ns
 
 import foxglove
 from bridge.recording.session import record_event
+from bridge.visualization.schema import display_schema
 
 from bridge.environment import (
     EVENTS_SCHEMA, EVENTS_TOPIC,
@@ -15,8 +16,8 @@ class EnvironmentTelemetry:
         self._clock_ns = clock_ns
         self._next_state_ns = clock_ns()
 
-        self._state_channel = foxglove.Channel(STATE_TOPIC, schema=STATE_SCHEMA)
-        self._events_channel = foxglove.Channel(EVENTS_TOPIC, schema=EVENTS_SCHEMA)
+        self._state_channel = foxglove.Channel(STATE_TOPIC, schema=display_schema(STATE_SCHEMA))
+        self._events_channel = foxglove.Channel(EVENTS_TOPIC, schema=display_schema(EVENTS_SCHEMA))
 
     def publish_events(self):
         for event in self._controller.drain_events():

@@ -16,7 +16,7 @@ from websockets.sync.client import connect
 from bridge import P008_TELEMETRY_ENABLED, P008_TELEMETRY_ENV, PORT_ENV, SERVER_HOST
 from bridge.network import TELEMETRY_HOST, TELEMETRY_HOST_ENV, TELEMETRY_PORT_ENV
 from bridge.recording import DROPPED, ENABLED, RECORD_DIR_ENV, RECORDING_STATE_TOPIC, SCENARIO_ENV, VARIANT_ENV
-from tests import DARWIN, GAZEBO_BASE_COMMAND, GAZEBO_COMMAND, PARTITION_ENV, WORLD_ENV
+from tests import GAZEBO_BASE_COMMAND, GAZEBO_COMMAND, PARTITION_ENV, WORLD_ENV
 from tests.foxglove_bridge import FoxgloveTestClient, ROOT, stop_process
 from tests.p008_buoyancy import GENERATED, make_world
 from tools.logstream.server import LogServer
@@ -25,6 +25,7 @@ from tools.p008 import (
     OBSERVER_PORT_ENV, PORT_ERROR, PROTOCOL,
 )
 from tools.p008.listen import verify_observer
+from tools.viewer.launch import show_connection
 
 RUN_PREFIX = "p008_manual_"
 MODEL = "model.sdf"
@@ -36,14 +37,12 @@ GUI_COMMAND = ("gz", "sim", "-g", "-v", "3", *GAZEBO_COMMAND[len(GAZEBO_BASE_COM
                "--render-engine", "ogre2")
 BRIDGE_COMMAND = (sys.executable, "-u", "bridge.py")
 WS_URL = "ws://{}:{}"
-OPEN_FOXGLOVE = "foxglove://open?ds=foxglove-websocket&ds.url={}"
 STARTUP_TIMEOUT_S = 60.0
 POLL_S = 0.25
 CONNECT_TIMEOUT_S = 0.5
 FAILED = "Процесс {} завершился (код {}). Журнал: {}"
 TIMEOUT = "Foxglove Bridge не открыл порт за {} с. Журнал: {}"
 LOG_PATH = "Журналы P008: {}"
-CONNECTION = "Foxglove: {} (раскладка foxglove/WAM-V.json)"
 STOP_HINT = "Для остановки закройте окно Gazebo или нажмите Ctrl+C."
 STOPPED = "P008 остановлен. Журналы сохранены."
 
@@ -127,10 +126,8 @@ def main(variant):
             wait_for_bridge({SERVER: server, BRIDGE: bridge, GUI: gui}, directory, port, observer)
             if observer:
                 print(OBSERVATION.format(env[TELEMETRY_HOST_ENV], env[TELEMETRY_PORT_ENV]), flush=True)
-            url = WS_URL.format(SERVER_HOST, port)
-            print(CONNECTION.format(url), STOP_HINT, sep="\n", flush=True)
-            if sys.platform == DARWIN:
-                subprocess.run(("open", OPEN_FOXGLOVE.format(url)), check=False)
+            show_connection(port)
+            print(STOP_HINT, flush=True)
             while gui.poll() is None:
                 check_process(server, SERVER, directory)
                 check_process(bridge, BRIDGE, directory)

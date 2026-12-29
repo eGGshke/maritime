@@ -3,11 +3,14 @@
 set -euo pipefail
 cd -P "$(dirname "$0")"
 
-case "$*" in
-    ""|--pnp-off) ;;
-    --help) echo "Использование: P008_LAN_HOST=192.168.1.30 ./start-p008-wsl.sh [--pnp-off]"; exit 0 ;;
-    *) echo "Неизвестный параметр. См. --help." >&2; exit 2 ;;
-esac
+usage='Использование: P008_LAN_HOST=192.168.1.30 ./start-p008-wsl.sh [--pnp-off] [--client=foxglove|lichtblick|lichtblick-web|none]'
+for arg in "$@"; do
+    case "$arg" in
+        --pnp-off|--client=foxglove|--client=lichtblick|--client=lichtblick-web|--client=none) ;;
+        --help) echo "$usage"; exit 0 ;;
+        *) echo "$usage" >&2; exit 2 ;;
+    esac
+done
 if [[ -z "${DISPLAY:-}" || ! -d /mnt/wslg/.X11-unix || ! -e /dev/dxg ]]; then
     echo "Нужны WSLg, DISPLAY, /mnt/wslg/.X11-unix и /dev/dxg." >&2
     exit 1

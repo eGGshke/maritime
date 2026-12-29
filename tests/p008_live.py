@@ -13,6 +13,7 @@ import foxglove
 from bridge import SIM_TIME_FIELD, STATUS_FIELD
 from bridge.recording.session import record_event
 from bridge.simulation import FRESH_FIELD
+from bridge.visualization.schema import display_schema
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,7 +102,7 @@ class P008Telemetry:
     def __init__(self):
         self.encoder = json.loads(ENCODER_FILE.read_text())
         self.radar = json.loads(RADAR_FILE.read_text())
-        self.channels = {topic: foxglove.Channel(topic, schema=schema) for topic, schema in (
+        self.channels = {topic: foxglove.Channel(topic, schema=display_schema(schema)) for topic, schema in (
             (MODULES_TOPIC, MODULES_SCHEMA), (RUDDER_TOPIC, RUDDER_SCHEMA), (RADAR_TOPIC, RADAR_SCHEMA))}
         self.links, self.reason = None, None
         self.status = WAITING

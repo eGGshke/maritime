@@ -13,6 +13,7 @@ import foxglove
 from foxglove.mcap import MCAPWriteOptions
 
 from bridge import SIM_TIME_FIELD
+from bridge.visualization.schema import display_schema
 from bridge.config import WAMV_MODEL_PATH, WORLD_CONFIG_PATH, WORLD_ENV
 from bridge.recording import (
     CODE_CONTENT_HASH, SOURCE_FILES, CODE_HASH, COMPLETE, DEFAULT_SCENARIO, DEFAULT_VARIANT, DIRECT, DISABLED_VALUE, DROPPED,
@@ -84,7 +85,7 @@ class RecordingSession:
         # Unchunked MCAP permits an independent standard-library validator without extra dependencies.
         self._writer = foxglove.open_mcap(self.path, writer_options=MCAPWriteOptions(
             compression=None, use_chunks=False, emit_chunk_indexes=False, emit_message_indexes=False))
-        self._journal = foxglove.Channel(JOURNAL_TOPIC, schema=JOURNAL_SCHEMA)
+        self._journal = foxglove.Channel(JOURNAL_TOPIC, schema=display_schema(JOURNAL_SCHEMA))
         self._worker = Thread(target=self._write, daemon=True)
         self._worker.start()
         self.record(JOURNAL_TOPIC, {METADATA: self.metadata}, kind=START)

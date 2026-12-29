@@ -8,16 +8,21 @@ export MARITIME_TELEMETRY_HOST="${MARITIME_TELEMETRY_HOST:-0.0.0.0}" MARITIME_TE
 
 log=run
 headless=false
-case "${1:-}" in
-    --test)
-        export GZ_PARTITION=bpla_sydney_test WAMV_PORT=18766
-        export MARITIME_LOG_PORT=0 MARITIME_TELEMETRY_PORT=0
-        log=test
-        ;;
-    --headless) headless=true ;;
-    "") ;;
-    *) echo "Использование: ./start.command [--headless|--test]" >&2; exit 1 ;;
-esac
+usage='Использование: ./start.command [--headless|--test] [--client=foxglove|lichtblick|lichtblick-web|none]'
+for arg in "$@"; do
+    case "$arg" in
+        --test)
+            export GZ_PARTITION=bpla_sydney_test WAMV_PORT=18766
+            export MARITIME_LOG_PORT=0 MARITIME_TELEMETRY_PORT=0
+            log=test
+            ;;
+        --headless) headless=true ;;
+        --client=*) MARITIME_CLIENT="${arg#--client=}" ;;
+        --help) echo "$usage"; exit 0 ;;
+        *) echo "$usage" >&2; exit 1 ;;
+    esac
+done
+configure_viewer
 if [[ "$headless" == false ]]; then require_gui; fi
 mkdir -p "$log"
 python=.venv/bin/python
@@ -111,10 +116,11 @@ if [[ "$log" == test ]]; then
     exit 0
 fi
 
-if [[ "$MARITIME_OS" == Darwin ]]; then
-    open "foxglove://open?ds=foxglove-websocket&ds.url=ws://127.0.0.1:$WAMV_PORT" || true
+if [[ "$headless" == true ]]; then
+    "$python" -m tools.viewer "$WAMV_PORT" --no-open
+else
+    "$python" -m tools.viewer "$WAMV_PORT"
 fi
-echo "Foxglove: ws://127.0.0.1:$WAMV_PORT"
 if [[ "$MARITIME_LOG_PORT" != 0 ]]; then
     echo "Журналы (TCP): $MARITIME_LOG_HOST:$MARITIME_LOG_PORT"
 fi

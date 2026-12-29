@@ -2,6 +2,7 @@ from functools import partial
 
 import foxglove
 from bridge.recording.session import record_event
+from bridge.visualization.schema import display_schema
 
 from bridge.gazebo import Double, Model
 
@@ -23,7 +24,7 @@ class EngineTelemetry:
         self._controller = controller
         self._states = {engine: EngineState() for engine in ENGINES}
         self._channels = {
-            engine: foxglove.Channel(topic, schema=ENGINE_STATE_SCHEMA)
+            engine: foxglove.Channel(topic, schema=display_schema(ENGINE_STATE_SCHEMA))
             for engine, topic in ENGINE_STATE_TOPICS.items()
         }
 

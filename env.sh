@@ -62,3 +62,18 @@ is_world_server_command() {
         [[ "$cmd" == "gz sim -s "* || "$cmd" == */gz\ sim\ -s\ * ||
            "$cmd" == gz-sim-server\ * || "$cmd" == */gz-sim-server\ * ]]
 }
+
+# Выбор клиента не изменяет адрес, протокол или права управляющего моста.
+configure_viewer() {
+    export MARITIME_CLIENT="${MARITIME_CLIENT:-foxglove}"
+    export LICHTBLICK_PORT="${LICHTBLICK_PORT:-8080}"
+    case "$MARITIME_CLIENT" in
+        foxglove|lichtblick|lichtblick-web|none) ;;
+        *) echo "Неизвестный клиент: $MARITIME_CLIENT" >&2; return 1 ;;
+    esac
+    if [[ "$MARITIME_CLIENT" == lichtblick-web ]] &&
+       { [[ ! "$LICHTBLICK_PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( LICHTBLICK_PORT > 65535 )); }; then
+        echo "Некорректный порт Lichtblick: $LICHTBLICK_PORT" >&2
+        return 1
+    fi
+}

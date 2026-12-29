@@ -18,6 +18,9 @@ services:
       MARITIME_TELEMETRY_PORT: ${MARITIME_TELEMETRY_PORT:-5761}
       LIBGL_ALWAYS_SOFTWARE: ${MARITIME_SOFTWARE_RENDERING:-1}
       WAMV_RECORD_DISABLE: ${WAMV_RECORD_DISABLE:-0}
+      MARITIME_CLIENT: ${MARITIME_CLIENT:-foxglove}
+      LICHTBLICK_HOST: ${LICHTBLICK_HOST:-127.0.0.1}
+      LICHTBLICK_PORT: ${LICHTBLICK_PORT:-8080}
     volumes:
       - simulator-run:/opt/maritime/run
 
@@ -71,6 +74,13 @@ services:
       MAVLINK_PWM_B: ${MAVLINK_PWM_B:-}
       MAVLINK_PWM_MIN: ${MAVLINK_PWM_MIN:-1000}
       MAVLINK_PWM_MAX: ${MAVLINK_PWM_MAX:-2000}
+
+  lichtblick:
+    profiles: [lichtblick]
+    image: ghcr.io/lichtblick-suite/lichtblick:1.31.0
+    # Web UI is independent of the bridges; the browser connects to their existing ports.
+    ports:
+      - "${LICHTBLICK_HOST:-127.0.0.1}:${LICHTBLICK_PORT:-8080}:8080"
 
 volumes:
   simulator-run:

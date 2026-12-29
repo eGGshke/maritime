@@ -1,0 +1,718 @@
+{
+  "configById": {
+    "RawMessages!1730mqz": {
+      "topicPath": "/sim/state",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Состояние симуляции",
+      "lichtblickPanelTitle": "Состояние симуляции"
+    },
+    "Plot!3arqaya": {
+      "foxglovePanelTitle": "Левый двигатель — рад/с",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/engine/left/state.omega_rad_s",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "d1dce2b8-1482-4d99-abaf-62f2df2bd94d"
+        }
+      ],
+      "lichtblickPanelTitle": "Левый двигатель — рад/с"
+    },
+    "RawMessages!2isj62s": {
+      "topicPath": "/wamv/engine/left/state",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Состояние левого двигателя",
+      "lichtblickPanelTitle": "Состояние левого двигателя"
+    },
+    "CallService!403s4yt": {
+      "requestPayload": "{\n  \"engine\": \"left\",\n  \"action\": \"stop\"\n}",
+      "layout": "vertical",
+      "timeoutSeconds": 10,
+      "serviceName": "/wamv/engine/control",
+      "foxglovePanelTitle": "Остановить левый двигатель · WAM-V 8766 / P008 18766",
+      "buttonText": "Остановить левый двигатель",
+      "buttonColor": "#5c0623",
+      "lichtblickPanelTitle": "Остановить левый двигатель · WAM-V 8766 / P008 18766"
+    },
+    "CallService!23j897m": {
+      "requestPayload": "{\n  \"engine\": \"left\",\n  \"action\": \"start\"\n}",
+      "layout": "horizontal",
+      "timeoutSeconds": 10,
+      "serviceName": "/wamv/engine/control",
+      "editingMode": true,
+      "buttonText": "Запустить левый двигатель",
+      "buttonColor": "#0c4915",
+      "foxglovePanelTitle": "Запустить левый двигатель · WAM-V 8766 / P008 18766",
+      "lichtblickPanelTitle": "Запустить левый двигатель · WAM-V 8766 / P008 18766"
+    },
+    "Plot!4imduny": {
+      "foxglovePanelTitle": "Правый двигатель — рад/с",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/engine/right/state.omega_rad_s",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "e692b4cc-c04f-4130-88d6-8073364a0bf4"
+        }
+      ],
+      "lichtblickPanelTitle": "Правый двигатель — рад/с"
+    },
+    "RawMessages!2rqwgfx": {
+      "topicPath": "/wamv/engine/right/state",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Состояние правого двигателя",
+      "lichtblickPanelTitle": "Состояние правого двигателя"
+    },
+    "CallService!2h2idv3": {
+      "requestPayload": "{\n  \"engine\": \"right\",\n  \"action\": \"stop\"\n}",
+      "layout": "vertical",
+      "timeoutSeconds": 10,
+      "serviceName": "/wamv/engine/control",
+      "foxglovePanelTitle": "Остановить правый двигатель · WAM-V 8766 / P008 18766",
+      "buttonText": "Остановить правый двигатель",
+      "buttonColor": "#5c0623",
+      "lichtblickPanelTitle": "Остановить правый двигатель · WAM-V 8766 / P008 18766"
+    },
+    "CallService!1mbq9fa": {
+      "requestPayload": "{\"engine\":\"right\",\"action\":\"start\"}",
+      "layout": "vertical",
+      "timeoutSeconds": 10,
+      "foxglovePanelTitle": "Запустить правый двигатель · WAM-V 8766 / P008 18766",
+      "serviceName": "/wamv/engine/control",
+      "buttonText": "Запустить правый двигатель",
+      "buttonColor": "#095113",
+      "lichtblickPanelTitle": "Запустить правый двигатель · WAM-V 8766 / P008 18766"
+    },
+    "Plot!3ki44kf": {
+      "foxglovePanelTitle": "Положение Y (м)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/pose.y_m",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "74c65e1f-353b-47a5-9284-75bd111659a3"
+        }
+      ],
+      "lichtblickPanelTitle": "Положение Y (м)"
+    },
+    "Plot!1essket": {
+      "foxglovePanelTitle": "Положение Z (м)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/pose.z_m",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "89187378-bbc7-4219-afe7-8252b05c87be"
+        }
+      ],
+      "lichtblickPanelTitle": "Положение Z (м)"
+    },
+    "Plot!b6exr5": {
+      "foxglovePanelTitle": "Положение X (м)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/pose.x_m",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "e98115d3-6bca-46d2-9ce2-380902c3402e"
+        }
+      ],
+      "lichtblickPanelTitle": "Положение X (м)"
+    },
+    "Plot!3pdn2ur": {
+      "foxglovePanelTitle": "Курс (°)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/pose.yaw_deg",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "b6d4b7e5-5ebb-49e7-8548-539243c2c977"
+        }
+      ],
+      "lichtblickPanelTitle": "Курс (°)"
+    },
+    "Plot!318n1s5": {
+      "foxglovePanelTitle": "Мощность (Вт)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/battery.power_w",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "24a631b0-52e3-4915-95ef-8b3f6eebc68c"
+        }
+      ],
+      "lichtblickPanelTitle": "Мощность (Вт)"
+    },
+    "Plot!agfmnc": {
+      "foxglovePanelTitle": "Напряжение (В)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/battery.voltage_v",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "bd88df6b-1940-45f9-9186-4ae0ecae930b"
+        }
+      ],
+      "lichtblickPanelTitle": "Напряжение (В)"
+    },
+    "Plot!2te2smz": {
+      "foxglovePanelTitle": "Ток (А)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/battery.current_a",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "a23ec1f4-ec1c-49d5-a5d6-3eaa85815586"
+        }
+      ],
+      "lichtblickPanelTitle": "Ток (А)"
+    },
+    "Plot!11abbar": {
+      "foxglovePanelTitle": "Заряд батареи (%)",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/battery.soc_pct",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "e3edd8dd-9c70-4c3b-9f69-447eeb9feb4e"
+        }
+      ],
+      "lichtblickPanelTitle": "Заряд батареи (%)"
+    },
+    "Tab!3lls12y": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "Симуляция",
+          "layout": {
+            "first": {
+              "first": {
+                "first": "RawMessages!1730mqz",
+                "second": "RawMessages!9a0c804a",
+                "direction": "row"
+              },
+              "second": {
+                "first": "RawMessages!0fb52adb",
+                "second": "RawMessages!b86d1332",
+                "direction": "row"
+              },
+              "direction": "column"
+            },
+            "second": "CallService!p010ping",
+            "direction": "column",
+            "splitPercentage": 70
+          }
+        },
+        {
+          "title": "Двигатели",
+          "layout": {
+            "first": {
+              "first": "Plot!3arqaya",
+              "second": {
+                "first": "RawMessages!2isj62s",
+                "second": {
+                  "first": "CallService!403s4yt",
+                  "second": "CallService!23j897m",
+                  "direction": "row"
+                },
+                "direction": "row",
+                "splitPercentage": 51.07270560190702
+              },
+              "direction": "row",
+              "splitPercentage": 34.504293520686964
+            },
+            "second": {
+              "first": "Plot!4imduny",
+              "second": {
+                "first": "RawMessages!2rqwgfx",
+                "second": {
+                  "first": "CallService!2h2idv3",
+                  "second": "CallService!1mbq9fa",
+                  "direction": "row"
+                },
+                "direction": "row",
+                "splitPercentage": 51.042287075640246
+              },
+              "direction": "row",
+              "splitPercentage": 34.46526151444184
+            },
+            "direction": "column"
+          }
+        },
+        {
+          "title": "Движение",
+          "layout": {
+            "first": {
+              "first": "Plot!3ki44kf",
+              "second": "Plot!1essket",
+              "direction": "column"
+            },
+            "second": {
+              "first": "Plot!b6exr5",
+              "second": "Plot!3pdn2ur",
+              "direction": "column"
+            },
+            "direction": "row"
+          }
+        },
+        {
+          "title": "Батарея",
+          "layout": {
+            "first": {
+              "first": "Plot!318n1s5",
+              "second": "Plot!agfmnc",
+              "direction": "row"
+            },
+            "second": {
+              "first": "Plot!2te2smz",
+              "second": "Plot!11abbar",
+              "direction": "row"
+            },
+            "direction": "column"
+          }
+        },
+        {
+          "title": "Ветер, м/с ENU",
+          "layout": {
+            "first": {
+              "first": "CallService!6434efc6",
+              "second": "CallService!44b3c16b",
+              "direction": "row"
+            },
+            "second": {
+              "first": "RawMessages!858aa9be",
+              "second": "RawMessages!5071fb67",
+              "direction": "row"
+            },
+            "direction": "column"
+          }
+        },
+        {
+          "title": "Течение, м/с ENU",
+          "layout": {
+            "first": {
+              "first": "CallService!4980ab41",
+              "second": "CallService!2a244cfc",
+              "direction": "row"
+            },
+            "second": {
+              "first": "RawMessages!2e64521f",
+              "second": "RawMessages!f21e0434",
+              "direction": "row"
+            },
+            "direction": "column"
+          }
+        },
+        {
+          "title": "Волны, м / с / °",
+          "layout": {
+            "first": {
+              "first": "CallService!97fa1502",
+              "second": "CallService!732219b2",
+              "direction": "row"
+            },
+            "second": {
+              "first": {
+                "first": "RawMessages!3f34ce76",
+                "second": "RawMessages!7c30cdc6",
+                "direction": "row"
+              },
+              "second": "RawMessages!881743a4",
+              "direction": "row",
+              "splitPercentage": 65
+            },
+            "direction": "column"
+          }
+        },
+        {
+          "title": "Освещение, доля RGB",
+          "layout": {
+            "first": {
+              "first": "CallService!9a4607ed",
+              "second": "CallService!da5a8f01",
+              "direction": "row"
+            },
+            "second": {
+              "first": "RawMessages!d3d1642c",
+              "second": "RawMessages!e9b8077e",
+              "direction": "row"
+            },
+            "direction": "column"
+          }
+        },
+        {
+          "title": "Дрейф и качка",
+          "layout": {
+            "first": {
+              "first": "Plot!7b4923fc",
+              "second": "Plot!a39c6bf4",
+              "direction": "row"
+            },
+            "second": {
+              "first": "RawMessages!a13af169",
+              "second": {
+                "first": "RawMessages!c392d320",
+                "second": "RawMessages!12a25a29",
+                "direction": "row"
+              },
+              "direction": "row"
+            },
+            "direction": "column"
+          }
+        },
+        {
+          "title": "P008 — модули",
+          "layout": {
+            "first": {
+              "first": "Plot!p008turns",
+              "second": "RawMessages!p008encoder",
+              "direction": "column"
+            },
+            "second": {
+              "first": "RawMessages!p008modules",
+              "second": {
+                "first": "Plot!p008targets",
+                "second": "RawMessages!p008radar",
+                "direction": "column"
+              },
+              "direction": "row",
+              "splitPercentage": 43
+            },
+            "direction": "row",
+            "splitPercentage": 38
+          }
+        },
+        {
+          "title": "Скорости · расчёт",
+          "layout": {
+            "first": {
+              "first": "Plot!p010speed",
+              "second": "Plot!p010yawrate",
+              "direction": "column",
+              "splitPercentage": 50
+            },
+            "second": "RawMessages!p010motion",
+            "direction": "row",
+            "splitPercentage": 70
+          }
+        }
+      ]
+    },
+    "RawMessages!9a0c804a": {
+      "topicPath": "/sim/environment/state",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Состояние окружающей среды",
+      "lichtblickPanelTitle": "Состояние окружающей среды"
+    },
+    "RawMessages!0fb52adb": {
+      "topicPath": "/sim/environment/events",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "События управления средой",
+      "lichtblickPanelTitle": "События управления средой"
+    },
+    "RawMessages!b86d1332": {
+      "topicPath": "/sim/recording/state",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Состояние записи",
+      "lichtblickPanelTitle": "Состояние записи"
+    },
+    "CallService!6434efc6": {
+      "serviceName": "/sim/environment/control",
+      "requestPayload": "{\n  \"target\": \"wind\",\n  \"action\": \"set\",\n  \"values\": {\n    \"east_mps\": 0,\n    \"north_mps\": 3\n  }\n}",
+      "layout": "vertical",
+      "timeoutSeconds": 5,
+      "buttonText": "Изменить",
+      "foxglovePanelTitle": "Изменить ветер · WAM-V 8766 / P008 18766",
+      "editingMode": true,
+      "lichtblickPanelTitle": "Изменить ветер · WAM-V 8766 / P008 18766"
+    },
+    "CallService!44b3c16b": {
+      "serviceName": "/sim/environment/control",
+      "requestPayload": "{\n  \"target\": \"wind\",\n  \"action\": \"reset\"\n}",
+      "layout": "vertical",
+      "timeoutSeconds": 5,
+      "buttonText": "Сбросить",
+      "foxglovePanelTitle": "Сбросить ветер · WAM-V 8766 / P008 18766",
+      "lichtblickPanelTitle": "Сбросить ветер · WAM-V 8766 / P008 18766"
+    },
+    "RawMessages!858aa9be": {
+      "topicPath": "/sim/environment/state",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Состояние окружающей среды",
+      "lichtblickPanelTitle": "Состояние окружающей среды"
+    },
+    "RawMessages!5071fb67": {
+      "topicPath": "/sim/environment/events",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "События управления средой",
+      "lichtblickPanelTitle": "События управления средой"
+    },
+    "CallService!4980ab41": {
+      "serviceName": "/sim/environment/control",
+      "requestPayload": "{\n  \"target\": \"current\",\n  \"action\": \"set\",\n  \"values\": {\n    \"east_mps\": 0.3,\n    \"north_mps\": 0\n  }\n}",
+      "layout": "vertical",
+      "timeoutSeconds": 5,
+      "buttonText": "Изменить",
+      "foxglovePanelTitle": "Изменить течение · WAM-V 8766 / P008 18766",
+      "editingMode": true,
+      "lichtblickPanelTitle": "Изменить течение · WAM-V 8766 / P008 18766"
+    },
+    "CallService!2a244cfc": {
+      "serviceName": "/sim/environment/control",
+      "requestPayload": "{\n  \"target\": \"current\",\n  \"action\": \"reset\"\n}",
+      "layout": "vertical",
+      "timeoutSeconds": 5,
+      "buttonText": "Сбросить",
+      "foxglovePanelTitle": "Сбросить течение · WAM-V 8766 / P008 18766",
+      "lichtblickPanelTitle": "Сбросить течение · WAM-V 8766 / P008 18766"
+    },
+    "RawMessages!2e64521f": {
+      "topicPath": "/sim/environment/state",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Состояние окружающей среды",
+      "lichtblickPanelTitle": "Состояние окружающей среды"
+    },
+    "RawMessages!f21e0434": {
+      "topicPath": "/sim/environment/events",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "События управления средой",
+      "lichtblickPanelTitle": "События управления средой"
+    },
+    "CallService!97fa1502": {
+      "serviceName": "/sim/environment/control",
+      "requestPayload": "{\n  \"target\": \"waves\",\n  \"action\": \"set\",\n  \"values\": {\n    \"height_m\": 1,\n    \"period_s\": 5,\n    \"direction_deg\": 90\n  }\n}",
+      "layout": "vertical",
+      "timeoutSeconds": 5,
+      "buttonText": "Изменить",
+      "foxglovePanelTitle": "Изменить волны · WAM-V 8766 / P008 18766",
+      "editingMode": true,
+      "lichtblickPanelTitle": "Изменить волны · WAM-V 8766 / P008 18766"
+    },
+    "CallService!732219b2": {
+      "serviceName": "/sim/environment/control",
+      "requestPayload": "{\n  \"target\": \"waves\",\n  \"action\": \"reset\"\n}",
+      "layout": "vertical",
+      "timeoutSeconds": 5,
+      "buttonText": "Сбросить",
+      "foxglovePanelTitle": "Сбросить волны · WAM-V 8766 / P008 18766",
+      "lichtblickPanelTitle": "Сбросить волны · WAM-V 8766 / P008 18766"
+    },
+    "RawMessages!3f34ce76": {
+      "topicPath": "/sim/environment/state",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Состояние окружающей среды",
+      "lichtblickPanelTitle": "Состояние окружающей среды"
+    },
+    "RawMessages!7c30cdc6": {
+      "topicPath": "/sim/environment/events",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "События управления средой",
+      "lichtblickPanelTitle": "События управления средой"
+    },
+    "CallService!9a4607ed": {
+      "serviceName": "/sim/environment/control",
+      "requestPayload": "{\n  \"target\": \"light\",\n  \"action\": \"set\",\n  \"values\": {\n    \"diffuse_scale\": 0.5\n  }\n}",
+      "layout": "vertical",
+      "timeoutSeconds": 5,
+      "buttonText": "Изменить",
+      "foxglovePanelTitle": "Изменить освещение · WAM-V 8766 / P008 18766",
+      "editingMode": true,
+      "lichtblickPanelTitle": "Изменить освещение · WAM-V 8766 / P008 18766"
+    },
+    "CallService!da5a8f01": {
+      "serviceName": "/sim/environment/control",
+      "requestPayload": "{\n  \"target\": \"light\",\n  \"action\": \"reset\"\n}",
+      "layout": "vertical",
+      "timeoutSeconds": 5,
+      "buttonText": "Сбросить",
+      "foxglovePanelTitle": "Сбросить освещение · WAM-V 8766 / P008 18766",
+      "lichtblickPanelTitle": "Сбросить освещение · WAM-V 8766 / P008 18766"
+    },
+    "RawMessages!d3d1642c": {
+      "topicPath": "/sim/environment/state",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Состояние окружающей среды",
+      "lichtblickPanelTitle": "Состояние окружающей среды"
+    },
+    "RawMessages!e9b8077e": {
+      "topicPath": "/sim/environment/events",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "События управления средой",
+      "lichtblickPanelTitle": "События управления средой"
+    },
+    "Plot!7b4923fc": {
+      "foxglovePanelTitle": "Положение ENU, м",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/environment/metrics.x_m",
+          "enabled": true,
+          "id": "bca01879-8ea1-4df9-b850-07ae723d81d8"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/environment/metrics.y_m",
+          "enabled": true,
+          "id": "377ae3b5-7fbc-4b5f-84c6-81d36e5954f2"
+        }
+      ],
+      "lichtblickPanelTitle": "Положение ENU, м"
+    },
+    "Plot!a39c6bf4": {
+      "foxglovePanelTitle": "Крен / дифферент, °",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/environment/metrics.roll_deg",
+          "enabled": true,
+          "id": "787ca174-9260-4d0b-a16c-9e1b859e942a"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/wamv/environment/metrics.pitch_deg",
+          "enabled": true,
+          "id": "1b55fd0c-700b-45da-8e07-d0b119d7ef91"
+        }
+      ],
+      "lichtblickPanelTitle": "Крен / дифферент, °"
+    },
+    "RawMessages!a13af169": {
+      "topicPath": "/wamv/environment/metrics",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Метрики дрейфа и качки",
+      "lichtblickPanelTitle": "Метрики дрейфа и качки"
+    },
+    "RawMessages!c392d320": {
+      "topicPath": "/wamv/engine/left/state",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Состояние левого двигателя",
+      "lichtblickPanelTitle": "Состояние левого двигателя"
+    },
+    "RawMessages!12a25a29": {
+      "topicPath": "/wamv/engine/right/state",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Состояние правого двигателя",
+      "lichtblickPanelTitle": "Состояние правого двигателя"
+    },
+    "RawMessages!881743a4": {
+      "topicPath": "/sim/environment/wave_ack",
+      "defaultExpanded": false,
+      "foxglovePanelTitle": "Подтверждения поля волн",
+      "lichtblickPanelTitle": "Подтверждения поля волн"
+    },
+    "Plot!p008turns": {
+      "foxglovePanelTitle": "Рулевой вал — тестовые обороты",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/p008/rudder/encoder.shaft_turns",
+          "enabled": true,
+          "id": "ed250247-1f12-4221-8440-fd7b4278df65"
+        }
+      ],
+      "lichtblickPanelTitle": "Рулевой вал — тестовые обороты"
+    },
+    "RawMessages!p008encoder": {
+      "topicPath": "/p008/rudder/encoder",
+      "defaultExpanded": true,
+      "foxglovePanelTitle": "Энкодер рулевого вала — тестовые данные",
+      "lichtblickPanelTitle": "Энкодер рулевого вала — тестовые данные"
+    },
+    "RawMessages!p008modules": {
+      "topicPath": "/p008/modules/state",
+      "defaultExpanded": true,
+      "foxglovePanelTitle": "Крепления в сцене Gazebo / PnP",
+      "lichtblickPanelTitle": "Крепления в сцене Gazebo / PnP"
+    },
+    "Plot!p008targets": {
+      "foxglovePanelTitle": "РЛС — число синтетических отметок",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/p008/radar/scan.target_count",
+          "enabled": true,
+          "id": "09b6c4ac-cc9e-4e31-b68d-5d4eb60f1d22"
+        }
+      ],
+      "lichtblickPanelTitle": "РЛС — число синтетических отметок"
+    },
+    "RawMessages!p008radar": {
+      "topicPath": "/p008/radar/scan",
+      "defaultExpanded": true,
+      "foxglovePanelTitle": "РЛС — синтетический обзор",
+      "lichtblickPanelTitle": "РЛС — синтетический обзор"
+    },
+    "CallService!p010ping": {
+      "serviceName": "/sim/control",
+      "requestPayload": "{\n  \"action\": \"ping\"\n}",
+      "layout": "vertical",
+      "timeoutSeconds": 5,
+      "editingMode": false,
+      "foxglovePanelTitle": "Связь с мостом · WAM-V 8766 / P008 18766",
+      "buttonText": "Проверить связь",
+      "buttonTooltip": "Без изменения симуляции. Ожидаемый ответ: pong.",
+      "buttonColor": "#1565a7",
+      "lichtblickPanelTitle": "Связь с мостом · WAM-V 8766 / P008 18766"
+    },
+    "Plot!p010speed": {
+      "foxglovePanelTitle": "Горизонтальная и вертикальная скорость, м/с · расчёт",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/foxglove_script/wamv_motion.speed_xy_mps",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "2f41f2d6-65af-53bc-94c2-b55d9a5b3fa9"
+        },
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/foxglove_script/wamv_motion.speed_z_mps",
+          "enabled": true,
+          "color": "#e59a36",
+          "id": "771c6235-d612-5cbf-8207-768d086a7b19"
+        }
+      ],
+      "lichtblickPanelTitle": "Горизонтальная и вертикальная скорость, м/с · расчёт"
+    },
+    "Plot!p010yawrate": {
+      "foxglovePanelTitle": "Скорость изменения курса, °/с · расчёт",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/foxglove_script/wamv_motion.yaw_rate_dps",
+          "enabled": true,
+          "color": "#4e98e2",
+          "id": "a773d71b-e42a-5226-9658-1bb034c52f7d"
+        }
+      ],
+      "lichtblickPanelTitle": "Скорость изменения курса, °/с · расчёт"
+    },
+    "RawMessages!p010motion": {
+      "foxglovePanelTitle": "Результат пользовательского скрипта",
+      "topicPath": "/foxglove_script/wamv_motion",
+      "defaultExpanded": true,
+      "lichtblickPanelTitle": "Результат пользовательского скрипта"
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {
+    "3cf5b837-26b3-4e73-9a9f-d40968f3cbc4": {
+      "sourceCode": "import type { Input } from \"./types\";\n\nexport const inputs = [\"/wamv/pose\"];\nexport const output = \"/foxglove_script/wamv_motion\";\n\ntype Pose = {\n  sim_s: number;\n  x_m: number;\n  y_m: number;\n  z_m: number;\n  yaw_deg: number;\n};\n\ntype Motion = {\n  speed_xy_mps: number;\n  speed_z_mps: number;\n  yaw_rate_dps: number;\n};\n\nlet previous: Pose | undefined;\n\nexport default function script(event: Input<\"/wamv/pose\">): Motion | undefined {\n  // Мост передаёт JSON без описания полей. Проверяем данные перед расчётом.\n  const pose = event.message as unknown as Pose;\n  if (![pose.sim_s, pose.x_m, pose.y_m, pose.z_m, pose.yaw_deg].every(Number.isFinite)) {\n    previous = undefined;\n    return;\n  }\n\n  const prev = previous;\n  previous = pose;\n  if (!prev) return;\n\n  // Используем секунды Gazebo. После сброса времени или разрыва начинаем новую пару.\n  const dt = pose.sim_s - prev.sim_s;\n  if (dt <= 0 || dt > 0.5) return;\n\n  const dx = pose.x_m - prev.x_m;\n  const dy = pose.y_m - prev.y_m;\n  // При переходе через ±180° выбираем кратчайший поворот.\n  const dyaw = ((pose.yaw_deg - prev.yaw_deg + 540) % 360) - 180;\n  return {\n    speed_xy_mps: Math.hypot(dx, dy) / dt,\n    speed_z_mps: (pose.z_m - prev.z_m) / dt,\n    yaw_rate_dps: dyaw / dt,\n  };\n}\n",
+      "name": "WAM-V · Скорости"
+    }
+  },
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": "Tab!3lls12y"
+}

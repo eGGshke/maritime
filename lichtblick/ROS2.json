@@ -1,0 +1,81 @@
+{
+  "configById": {
+    "CallService!ros2Rudder": {
+      "serviceName": "/mavros/cmd/command",
+      "requestPayload": "{\n  \"broadcast\": false,\n  \"command\": 183,\n  \"confirmation\": 0,\n  \"param1\": 1.0,\n  \"param2\": 1500.0,\n  \"param3\": 0.0,\n  \"param4\": 0.0,\n  \"param5\": 0.0,\n  \"param6\": 0.0,\n  \"param7\": 0.0\n}",
+      "layout": "horizontal",
+      "timeoutSeconds": 10,
+      "editingMode": true,
+      "foxglovePanelTitle": "Рулевой шток · проверьте выход и PWM · ROS 2 8765",
+      "buttonText": "Отправить команду штоку",
+      "buttonTooltip": "ROS 2 · param1 — номер выхода, param2 — PWM в мкс. Проверьте оба значения перед отправкой на контроллер.",
+      "buttonColor": "#955020",
+      "lichtblickPanelTitle": "Рулевой шток · проверьте выход и PWM · ROS 2 8765"
+    },
+    "CallService!ros2Servo": {
+      "serviceName": "/mavros/cmd/command",
+      "requestPayload": "{\n  \"broadcast\": false,\n  \"command\": 183,\n  \"confirmation\": 0,\n  \"param1\": 9.0,\n  \"param2\": 1500.0,\n  \"param3\": 0.0,\n  \"param4\": 0.0,\n  \"param5\": 0.0,\n  \"param6\": 0.0,\n  \"param7\": 0.0\n}",
+      "layout": "horizontal",
+      "timeoutSeconds": 10,
+      "editingMode": true,
+      "foxglovePanelTitle": "Сервопривод · проверьте выход и PWM · ROS 2 8765",
+      "buttonText": "Отправить команду сервоприводу",
+      "buttonTooltip": "ROS 2 · param1 — номер выхода, param2 — PWM в мкс. Проверьте оба значения перед отправкой на контроллер.",
+      "buttonColor": "#1565a7",
+      "lichtblickPanelTitle": "Сервопривод · проверьте выход и PWM · ROS 2 8765"
+    },
+    "RawMessages!ros2State": {
+      "topicPath": "/mavros/state",
+      "defaultExpanded": true,
+      "foxglovePanelTitle": "Связь с автопилотом · connected, armed",
+      "lichtblickPanelTitle": "Связь с автопилотом · connected, armed"
+    },
+    "RawMessages!ros2Outputs": {
+      "topicPath": "/mavros/rc/out",
+      "defaultExpanded": true,
+      "foxglovePanelTitle": "Выходы PWM, мкс · channels",
+      "lichtblickPanelTitle": "Выходы PWM, мкс · channels"
+    },
+    "RawMessages!ros2Status": {
+      "topicPath": "/mavros/statustext/recv",
+      "defaultExpanded": true,
+      "foxglovePanelTitle": "Сообщения автопилота · STATUSTEXT",
+      "lichtblickPanelTitle": "Сообщения автопилота · STATUSTEXT"
+    },
+    "Tab!7144d887b955": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "ROS 2 · 8765",
+          "layout": {
+            "direction": "column",
+            "first": {
+              "direction": "row",
+              "first": "CallService!ros2Rudder",
+              "second": "CallService!ros2Servo",
+              "splitPercentage": 50
+            },
+            "second": {
+              "direction": "row",
+              "first": "RawMessages!ros2State",
+              "second": {
+                "direction": "row",
+                "first": "RawMessages!ros2Outputs",
+                "second": "RawMessages!ros2Status",
+                "splitPercentage": 47
+              },
+              "splitPercentage": 33
+            },
+            "splitPercentage": 60
+          }
+        }
+      ]
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": "Tab!7144d887b955"
+}
