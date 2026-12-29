@@ -54,6 +54,20 @@ ACK_TOPIC = "/mavlink/COMMAND_ACK"
 RESULT_TOPIC = "/mavlink/servo/result"
 SERVO_TOPIC = "/mavlink/SERVO_OUTPUT_RAW"
 COMMAND_TAB = "Команды"
+ROS2_TAB = "ROS 2 · 8765"
+ROS2_SERVICE = "/mavros/cmd/command"
+ROS2_FEEDBACK = {"/mavros/state", "/mavros/rc/out", "/mavros/statustext/recv"}
+ROS2_OUTPUTS = {"CallService!ros2Rudder": 1.0, "CallService!ros2Servo": 9.0}
+ROS2_REQUEST = {"broadcast": False, "command": 183, "confirmation": 0, "param2": 1500.0,
+                "param3": 0.0, "param4": 0.0, "param5": 0.0, "param6": 0.0, "param7": 0.0}
+ROS2_TIMEOUT_S = 10
+SERVICE_NAME = "serviceName"
+REQUEST_PAYLOAD = "requestPayload"
+EDITING_MODE = "editingMode"
+TIMEOUT_SECONDS = "timeoutSeconds"
+USER_NODES = "userNodes"
+PANEL_CONFIGS = "configById"
+BROADCAST = "broadcast"
 SERVO_SERVICE = "/mavlink/servo/control"
 SERVICE_PANEL = "CallService!"
 BUTTONS = [{"position": "A"}, {"position": "B"}]
@@ -88,30 +102,38 @@ class MavlinkFoxgloveTest(unittest.TestCase):
     def test_all_logged_topics_and_plot_fields(self):
         layout = json.loads(LAYOUT_FILE.read_text())
         fields = json.loads(FIELDS_FILE.read_text())
-        configs = layout["configById"]
+        configs = layout[PANEL_CONFIGS]
         visited = set()
         raw_types = set()
         commands = []
         feedback = set()
+        ros2_commands = set()
+        ros2_feedback = []
 
-        def visit(node, command_tab=False):
+        def visit(node, tab_title=None):
             if isinstance(node, dict):
-                visit(node["first"], command_tab)
-                visit(node["second"], command_tab)
+                visit(node["first"], tab_title)
+                visit(node["second"], tab_title)
                 return
             self.assertNotIn(node, visited)
             visited.add(node)
             config = configs[node]
             if node.startswith("Tab!"):
                 for tab in config["tabs"]:
-                    visit(tab["layout"], tab["title"] == COMMAND_TAB)
+                    visit(tab["layout"], tab["title"])
             elif node.startswith(SERVICE_PANEL):
-                self.assertTrue(command_tab)
-                self.assertEqual(config["serviceName"], SERVO_SERVICE)
-                commands.append(json.loads(config["requestPayload"]))
+                if tab_title == ROS2_TAB:
+                    ros2_commands.add(node)
+                    return
+                self.assertEqual(tab_title, COMMAND_TAB)
+                self.assertEqual(config[SERVICE_NAME], SERVO_SERVICE)
+                commands.append(json.loads(config[REQUEST_PAYLOAD]))
             elif node.startswith("RawMessages!"):
                 topic = config["topicPath"]
-                if command_tab:
+                if tab_title == ROS2_TAB:
+                    ros2_feedback.append(topic)
+                    return
+                if tab_title == COMMAND_TAB:
                     feedback.add(topic)
                     return
                 self.assertTrue(topic.startswith(TOPIC_PREFIX))
@@ -119,6 +141,7 @@ class MavlinkFoxgloveTest(unittest.TestCase):
                 self.assertIn(kind, fields)
                 raw_types.add(kind)
             elif node.startswith("Plot!"):
+                self.assertNotEqual(tab_title, ROS2_TAB)
                 for path in config["paths"]:
                     topic, field = path["value"].split(".")
                     self.assertTrue(topic.startswith(TOPIC_PREFIX))
@@ -135,6 +158,21 @@ class MavlinkFoxgloveTest(unittest.TestCase):
         self.assertEqual(len(raw_types), 26)
         self.assertEqual(commands, BUTTONS)
         self.assertEqual(feedback, {RESULT_TOPIC, ACK_TOPIC, SERVO_TOPIC})
+        self.assertEqual(ros2_commands, set(ROS2_OUTPUTS))
+        self.assertCountEqual(ros2_feedback, ROS2_FEEDBACK)
+
+    def test_ros2_commands_are_manual_editable_command_long_requests(self):
+        layout = json.loads(LAYOUT_FILE.read_text())
+        self.assertFalse(layout[USER_NODES])
+        for panel_id, output in ROS2_OUTPUTS.items():
+            with self.subTest(panel=panel_id):
+                panel = layout[PANEL_CONFIGS][panel_id]
+                self.assertEqual(panel[SERVICE_NAME], ROS2_SERVICE)
+                self.assertIs(panel[EDITING_MODE], True)
+                self.assertEqual(panel[TIMEOUT_SECONDS], ROS2_TIMEOUT_S)
+                request = json.loads(panel[REQUEST_PAYLOAD])
+                self.assertEqual(request, dict(ROS2_REQUEST, param1=output))
+                self.assertIs(request[BROADCAST], False)
 
     def test_servo_options_require_explicit_route_and_two_valid_presets(self):
         self.assertIsNone(parse_args([]).servo)

@@ -5,7 +5,8 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch
 
 from tests.test_mavlink_foxglove import (
-    ADDRESS, BUTTONS, LAYOUT_FILE, OTHER_ADDRESS, PYMAVLINK_UNAVAILABLE, RESULT_TOPIC, SERVICE_PANEL, SERVO_SERVICE,
+    ADDRESS, BUTTONS, LAYOUT_FILE, OTHER_ADDRESS, PANEL_CONFIGS, PYMAVLINK_UNAVAILABLE, REQUEST_PAYLOAD,
+    RESULT_TOPIC, SERVICE_NAME, SERVO_SERVICE,
 )
 from tools.mavlink import bridge
 
@@ -27,8 +28,6 @@ SENDER = (ADDRESS, 40123)
 OTHER_SENDER = (OTHER_ADDRESS, 40123)
 WS_URL = "ws://127.0.0.1:{}"
 ENCODING = "json"
-PANEL_CONFIG = "configById"
-REQUEST = "requestPayload"
 BAD_REQUESTS = (b'{', b'[]', b'{"position":"C"}', b'{"position":"A","pwm_us":1250}')
 INVALID = {"result": "invalid"}
 OFFLINE = {"result": "offline"}
@@ -68,8 +67,8 @@ class ServoTest(unittest.TestCase):
         control = ServoControl(SYSTEM_ID, PRESETS)
         client = self.client(control)
         client.subscribe(RESULT_TOPIC)
-        configs = json.loads(LAYOUT_FILE.read_text())[PANEL_CONFIG]
-        requests = [v[REQUEST].encode() for k, v in configs.items() if k.startswith(SERVICE_PANEL)]
+        configs = json.loads(LAYOUT_FILE.read_text())[PANEL_CONFIGS]
+        requests = [panel[REQUEST_PAYLOAD].encode() for panel in configs.values() if panel.get(SERVICE_NAME) == SERVO_SERVICE]
         connection = MagicMock()
         stream = iter([heartbeat(), None])
 

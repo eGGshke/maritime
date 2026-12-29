@@ -74,7 +74,13 @@ docker compose --profile mavlink run --rm mavlink \
 
 ## ROS2 и Foxglove
 
-Открыть в Foxglove `ws://127.0.0.1:8765`. В ROS2-контейнере принудительно
+Подключитесь в Foxglove к `ws://127.0.0.1:8765`, импортируйте обновлённую
+раскладку [MAVLink.json](../../foxglove/MAVLink.json) и выберите **ROS 2 · 8765**.
+На этой вкладке доступны два редактируемых запроса и ответы MAVROS.
+Перед отправкой [проверьте выход и PWM](../../foxglove/README-MAVLink.md#команды-через-ros-2).
+Для остальных вкладок этой раскладки нужен прямой мост на порту `8767`.
+
+В ROS2-контейнере принудительно
 выбран `rmw_cyclonedds_cpp`, так же как на компьютере с MAVROS Humble.
 Тип `mavros_msgs/srv/CommandLong` установлен локально. Для соединения с
 удалённым ROS2 используются `ROS_DOMAIN_ID`, `ROS_AUTOMATIC_DISCOVERY_RANGE`
@@ -115,6 +121,8 @@ docker compose exec ros2 bash
 # В интерактивном bash при необходимости: source /opt/ros/lyrical/setup.bash
 ```
 
+В списке сервисов найдите `/mavros/cmd/command [mavros_msgs/srv/CommandLong]`.
+Команда `interface show` проверяет только локальное описание типа.
 Для панели Service Call разрешён только `/mavros/cmd/command`. Этот сервис
 принимает **разные MAVLink-команды**, а не только управление сервоприводом;
 Foxglove Bridge не проверяет PWM. Привязка по умолчанию — 127.0.0.1.
