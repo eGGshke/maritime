@@ -74,15 +74,16 @@ docker compose --profile mavlink run --rm mavlink \
 
 ## ROS2 и Foxglove
 
-Подключитесь в Foxglove к `ws://127.0.0.1:8765`, импортируйте обновлённую
-раскладку [MAVLink.json](../../foxglove/MAVLink.json) и выберите **ROS 2 · 8765**.
-На этой вкладке доступны два редактируемых запроса и ответы MAVROS.
+Подключитесь к `ws://127.0.0.1:8765` и импортируйте [MAVLink.json](../../foxglove/MAVLink.json)
+в Foxglove или [ROS2.json](../../lichtblick/ROS2.json) в Lichtblick.
+На вкладке **ROS 2 · 8765** доступны кнопки **ARM** и **DISARM**, два
+редактируемых запроса управления приводами и ответы MAVROS.
 Перед отправкой [проверьте выход и PWM](../../foxglove/README-MAVLink.md#команды-через-ros-2).
-Для остальных вкладок этой раскладки нужен прямой мост на порту `8767`.
+Для остальных вкладок раскладки Foxglove нужен прямой мост на порту `8767`.
 
 В ROS2-контейнере принудительно
 выбран `rmw_cyclonedds_cpp`, так же как на компьютере с MAVROS Humble.
-Тип `mavros_msgs/srv/CommandLong` установлен локально. Для соединения с
+Типы `mavros_msgs/srv/CommandLong` и `mavros_msgs/srv/CommandBool` установлены локально. Для соединения с
 удалённым ROS2 используются `ROS_DOMAIN_ID`, `ROS_AUTOMATIC_DISCOVERY_RANGE`
 и `ROS_STATIC_PEERS` из `.env` (несколько peer-адресов через `;`).
 
@@ -117,19 +118,25 @@ docker compose exec ros2 printenv CYCLONEDDS_URI
 docker compose exec ros2 /ros_entrypoint.sh ros2 topic list -t --no-daemon --spin-time 15
 docker compose exec ros2 /ros_entrypoint.sh ros2 service list -t --no-daemon --spin-time 20
 docker compose exec ros2 /ros_entrypoint.sh ros2 interface show mavros_msgs/srv/CommandLong
+docker compose exec ros2 /ros_entrypoint.sh ros2 interface show mavros_msgs/srv/CommandBool
 docker compose exec ros2 bash
 # В интерактивном bash при необходимости: source /opt/ros/lyrical/setup.bash
 ```
 
-В списке сервисов найдите `/mavros/cmd/command [mavros_msgs/srv/CommandLong]`.
+Сверьте вывод `ros2 service list -t` с двумя сервисами, разрешёнными в Foxglove Bridge.
 Команда `interface show` проверяет только локальное описание типа.
-Для панели Service Call разрешён только `/mavros/cmd/command`. Этот сервис
-принимает **разные MAVLink-команды**, а не только управление сервоприводом;
+
+| Сервис | Тип | Панели |
+|---|---|---|
+| `/mavros/cmd/command` | `mavros_msgs/srv/CommandLong` | Рулевой шток и сервопривод |
+| `/mavros/cmd/arming` | `mavros_msgs/srv/CommandBool` | ARM и DISARM |
+
+Сервис `/mavros/cmd/command` принимает **разные MAVLink-команды**.
 Foxglove Bridge не проверяет PWM. Привязка по умолчанию — 127.0.0.1.
 При необходимости предоставить телеметрию другим компьютерам, сначала
 отключите вызов сервисов (`ROS_FOXGLOVE_CAPABILITIES=[connectionGraph]`),
 затем измените `ROS_FOXGLOVE_HOST` на нужный адрес и ограничьте порт
-брандмауэром. Не публикуйте управляющий сервис в недоверенной сети.
+брандмауэром. Не публикуйте управляющие сервисы в недоверенной сети.
 
 ## Сеть и WSL2
 

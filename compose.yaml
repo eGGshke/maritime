@@ -48,7 +48,7 @@ services:
       - address:=${ROS_FOXGLOVE_HOST:-127.0.0.1}
       - port:=${ROS_FOXGLOVE_PORT:-8765}
       - capabilities:=${ROS_FOXGLOVE_CAPABILITIES:-[services,connectionGraph]}
-      - service_whitelist:=[^/mavros/cmd/command$$]
+      - service_whitelist:=[^/mavros/cmd/command$$,^/mavros/cmd/arming$$]
 
   mavlink:
     profiles: [mavlink]

@@ -792,7 +792,7 @@
     },
     "CallService!ros2Rudder": {
       "serviceName": "/mavros/cmd/command",
-      "requestPayload": "{\n  \"broadcast\": false,\n  \"command\": 183,\n  \"confirmation\": 0,\n  \"param1\": 1.0,\n  \"param2\": 1500.0,\n  \"param3\": 0.0,\n  \"param4\": 0.0,\n  \"param5\": 0.0,\n  \"param6\": 0.0,\n  \"param7\": 0.0\n}",
+      "requestPayload": "{\n  \"broadcast\": false,\n  \"command\": 183,\n  \"confirmation\": 0,\n  \"param1\": 1.0,\n  \"param2\": 1500.0\n}",
       "layout": "horizontal",
       "timeoutSeconds": 10,
       "editingMode": true,
@@ -803,7 +803,7 @@
     },
     "CallService!ros2Servo": {
       "serviceName": "/mavros/cmd/command",
-      "requestPayload": "{\n  \"broadcast\": false,\n  \"command\": 183,\n  \"confirmation\": 0,\n  \"param1\": 9.0,\n  \"param2\": 1500.0,\n  \"param3\": 0.0,\n  \"param4\": 0.0,\n  \"param5\": 0.0,\n  \"param6\": 0.0,\n  \"param7\": 0.0\n}",
+      "requestPayload": "{\n  \"broadcast\": false,\n  \"command\": 183,\n  \"confirmation\": 0,\n  \"param1\": 9.0,\n  \"param2\": 1200.0\n}",
       "layout": "horizontal",
       "timeoutSeconds": 10,
       "editingMode": true,
@@ -811,6 +811,28 @@
       "buttonText": "Отправить команду сервоприводу",
       "buttonTooltip": "ROS 2 · param1 — номер выхода, param2 — PWM в мкс. Проверьте оба значения перед отправкой на контроллер.",
       "buttonColor": "#1565a7"
+    },
+    "CallService!ros2Arm": {
+      "serviceName": "/mavros/cmd/arming",
+      "requestPayload": "{\"value\":true}",
+      "layout": "horizontal",
+      "timeoutSeconds": 10,
+      "editingMode": false,
+      "foxglovePanelTitle": "Разрешить работу двигателей · ROS 2 8765",
+      "buttonText": "ARM",
+      "buttonTooltip": "Перед ARM убедитесь, что запуск двигателей безопасен. Проверьте поле armed в /mavros/state.",
+      "buttonColor": "#b3261e"
+    },
+    "CallService!ros2Disarm": {
+      "serviceName": "/mavros/cmd/arming",
+      "requestPayload": "{\"value\":false}",
+      "layout": "horizontal",
+      "timeoutSeconds": 10,
+      "editingMode": false,
+      "foxglovePanelTitle": "Запретить работу двигателей · ROS 2 8765",
+      "buttonText": "DISARM",
+      "buttonTooltip": "После DISARM проверьте, что в /mavros/state поле armed стало false.",
+      "buttonColor": "#08715f"
     },
     "RawMessages!ros2State": {
       "topicPath": "/mavros/state",
@@ -891,10 +913,20 @@
           "layout": {
             "direction": "column",
             "first": {
-              "direction": "row",
-              "first": "CallService!ros2Rudder",
-              "second": "CallService!ros2Servo",
-              "splitPercentage": 50
+              "direction": "column",
+              "first": {
+                "direction": "row",
+                "first": "CallService!ros2Rudder",
+                "second": "CallService!ros2Servo",
+                "splitPercentage": 50
+              },
+              "second": {
+                "direction": "row",
+                "first": "CallService!ros2Arm",
+                "second": "CallService!ros2Disarm",
+                "splitPercentage": 50
+              },
+              "splitPercentage": 65
             },
             "second": {
               "direction": "row",
@@ -907,7 +939,7 @@
               },
               "splitPercentage": 33
             },
-            "splitPercentage": 60
+            "splitPercentage": 68
           }
         },
         {

@@ -193,3 +193,14 @@ docker compose exec ros2 /ros_entrypoint.sh ros2 topic list
 # Остановка всех сервисов
 docker compose --profile mavlink down
 ```
+
+### Управление
+```
+docker compose exec ros2 /ros_entrypoint.sh \
+  timeout 20 ros2 service call \
+  /mavros/cmd/command \
+  mavros_msgs/srv/CommandLong \
+  "{broadcast: false, command: 183, confirmation: 0, param1: 9.0, param2: 800.0}";
+
+
+```
