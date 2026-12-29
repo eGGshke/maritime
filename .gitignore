@@ -1,5 +1,6 @@
 .DS_Store
 .venv/
+.venv-observer/
 __pycache__/
 *.pyc
 /build/

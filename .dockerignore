@@ -3,6 +3,7 @@
 .codex
 .aws
 .venv
+.venv-observer
 .env
 .env.*
 **/.DS_Store

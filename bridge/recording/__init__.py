@@ -64,8 +64,12 @@ SOURCE = "source"
 SYSTEM = "system"
 BAD_TIME = "invalid_time"
 GIT_REV_CMD = ("git", "rev-parse", "HEAD")
+REVISION_ENV = "MARITIME_CODE_REVISION"
+SIM_TIME_SOURCE = "sim_time_source"
+WORLD_STATS_SOURCE = "latest_world_stats"
 READ_BYTES = "rb"
 WORLD_POSE_PATH = "world/include[name='wamv']/pose"
+MODEL_POSE_PATH = "world/model[@name='wamv']/pose"
 PHYSICS_STEP_PATH = "world/physics/max_step_size"
 JOURNAL_SCHEMA = {
     "title": "ExperimentEvent", "type": "object",

@@ -22,18 +22,27 @@ from bridge.recording import (
     RECORD_ERROR, RECORD_FILENAME, RECORD_ROOT, RECORDING_STATE_TOPIC, RECV_NS, SAMPLE,
     SCENARIO_ENV, SCENARIO_ID, SEED, SEQ, SESSION_ID, SHUTDOWN, START, START_POSE, STEP_S,
     TIME_UNKNOWN, TOPIC, TRANSPORT, UNAVAILABLE, VARIANT, VARIANT_ENV, WORLD_HASH,
-    WORLD_POSE_PATH, WORLD_RESET,
+    WORLD_POSE_PATH, MODEL_POSE_PATH, REVISION_ENV, WORLD_RESET,
 )
 
 _active = None
+
+
+def code_revision():
+    if os.environ.get(REVISION_ENV):
+        return os.environ[REVISION_ENV]
+    try:
+        return subprocess.check_output(GIT_REV_CMD, cwd=RECORD_ROOT.parents[1], text=True,
+                                       stderr=subprocess.DEVNULL, timeout=2).strip()
+    except (OSError, subprocess.SubprocessError):
+        return UNAVAILABLE
 
 
 def metadata():
     try:
         world = Path(os.environ.get(WORLD_ENV, WORLD_CONFIG_PATH))
         tree = parse(world)
-        revision = subprocess.check_output(GIT_REV_CMD, cwd=RECORD_ROOT.parents[1], text=True,
-                                            timeout=2).strip()
+        revision = code_revision()
         root = RECORD_ROOT.parents[1]
         digest = hashlib.sha256()
         for pattern in SOURCE_FILES:
@@ -44,7 +53,8 @@ def metadata():
         return {CODE_HASH: revision, CODE_CONTENT_HASH: digest.hexdigest(), WORLD_HASH: hashlib.sha256(world.read_bytes()).hexdigest(),
                 MODEL_HASH: hashlib.sha256(WAMV_MODEL_PATH.read_bytes()).hexdigest(),
                 STEP_S: float(tree.findtext(PHYSICS_STEP_PATH)),
-                START_POSE: tree.findtext(WORLD_POSE_PATH), TRANSPORT: DIRECT, OWNER: OPERATOR,
+                START_POSE: tree.findtext(WORLD_POSE_PATH) or tree.findtext(MODEL_POSE_PATH),
+                TRANSPORT: DIRECT, OWNER: OPERATOR,
                 SEED: None, NOISE: UNAVAILABLE, SCENARIO_ID: os.environ.get(SCENARIO_ENV, DEFAULT_SCENARIO),
                 VARIANT: os.environ.get(VARIANT_ENV, DEFAULT_VARIANT)}
     except (OSError, ValueError, TypeError, ParseError, subprocess.SubprocessError):

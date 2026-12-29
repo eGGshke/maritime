@@ -141,7 +141,7 @@ if __name__ == MAIN_MODULE:
             supported_encodings=[JSON_ENCODING],
             services=[
                 create_control_service(handle_control_request),
-                create_engine_control_service(controller.command),
+                create_engine_control_service(controller.command, world_snapshot=state.snapshot),
                 create_environment_control_service(
                     environment_controller.command, limits=environment_limits
                 ),
