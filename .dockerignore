@@ -16,3 +16,4 @@ test
 shots
 sim/cmake-build-*
 tests/fixtures/environment_runs
+tests/fixtures/p008/generated

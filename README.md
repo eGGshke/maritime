@@ -169,6 +169,8 @@ PYTHON
 - URDF — описание конструкции катера для ROS 2
 - Xacro — параметрическая генерация моделей и повторное использование компонентов.
 
+Проверка совместимости моделей и пробных модулей P008: [порядок запуска и результаты](tests/fixtures/p008/README.md).
+
 ### Управление Docker
 ```
 # Запустить все сервисы с аппаратным ускорением Gazebo
@@ -185,4 +187,7 @@ docker compose exec simulator glxinfo -B | grep -E 'Accelerated|renderer string'
 
 # Проверка доступных топиков ROS 2
 docker compose exec ros2 /ros_entrypoint.sh ros2 topic list
+
+# Остановка всех сервисов
+docker compose --profile mavlink down
 ```

@@ -1,0 +1,4 @@
+{
+  "frame_id": "radar_link",
+  "targets": [{"name": "buoy", "position_m": [100.0, 0.0, 0.0]}]
+}

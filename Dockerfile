@@ -39,7 +39,9 @@ CMD ["./start.command", "--headless"]
 FROM ros:lyrical-ros-base-resolute AS ros2
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-lyrical-rmw-cyclonedds-cpp ros-lyrical-mavros-msgs \
-        ros-lyrical-foxglove-bridge iproute2 iputils-ping tcpdump \
+        ros-lyrical-foxglove-bridge ros-lyrical-xacro ros-lyrical-robot-state-publisher \
+        ros-lyrical-sensor-msgs-py ros-lyrical-tf2-msgs \
+        iproute2 iputils-ping tcpdump \
     && rm -rf /var/lib/apt/lists/*
 ENV RMW_IMPLEMENTATION=rmw_cyclonedds_cpp PYTHONUNBUFFERED=1
 WORKDIR /opt/maritime

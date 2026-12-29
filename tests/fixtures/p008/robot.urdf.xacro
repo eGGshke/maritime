@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<robot name="wamv" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="common.xacro"/>
+
+  <xacro:macro name="mount" params="name xyz rpy">
+    <link name="${name}">
+      <inertial>
+        <mass value="${mount_mass}"/>
+        <inertia ixx="${mount_inertia}" ixy="0" ixz="0" iyy="${mount_inertia}" iyz="0" izz="${mount_inertia}"/>
+      </inertial>
+      <visual>
+        <geometry>
+          <box size="${mount_side} ${mount_side} ${mount_side}"/>
+        </geometry>
+      </visual>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="${base_link}"/>
+      <child link="${name}"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- URDF описывает только дерево пробных креплений для ROS 2. -->
+  <link name="${base_link}"/>
+  <xacro:probe_mounts/>
+</robot>

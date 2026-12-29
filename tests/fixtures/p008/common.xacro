@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="pnp_enabled" default="true"/>
+
+  <!-- Координаты пробных модулей относительно штатного base_link, м и рад. -->
+  <xacro:property name="base_link" value="base_link"/>
+  <xacro:property name="mount_side" value="0.1"/>
+  <xacro:property name="mount_mass" value="0.01"/>
+  <xacro:property name="mount_inertia" value="${mount_mass * mount_side ** 2 / 6}"/>
+  <xacro:property name="zero_rpy" value="0 0 0"/>
+
+  <!-- Оба формата используют один перечень креплений и один флаг PnP. -->
+  <xacro:macro name="probe_mounts" params="">
+    <xacro:mount name="rudder_shaft_link" xyz="-2.0 0 0.3" rpy="${zero_rpy}"/>
+    <xacro:mount name="radar_link" xyz="0.8 0 1.5" rpy="${zero_rpy}"/>
+    <xacro:if value="$(arg pnp_enabled)">
+      <xacro:mount name="pnp_link" xyz="0 0.5 1.4" rpy="${zero_rpy}"/>
+    </xacro:if>
+  </xacro:macro>
+</robot>

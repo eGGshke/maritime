@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<sdf version="1.9" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="common.xacro"/>
+
+  <xacro:macro name="mount" params="name xyz rpy">
+    <link name="${name}">
+      <pose relative_to="${base_link}">${xyz} ${rpy}</pose>
+      <inertial>
+        <mass>${mount_mass}</mass>
+        <inertia>
+          <ixx>${mount_inertia}</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>${mount_inertia}</iyy>
+          <iyz>0</iyz>
+          <izz>${mount_inertia}</izz>
+        </inertia>
+      </inertial>
+      <visual name="marker">
+        <geometry>
+          <box><size>${mount_side} ${mount_side} ${mount_side}</size></box>
+        </geometry>
+      </visual>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent>${base_link}</parent>
+      <child>${name}</child>
+    </joint>
+  </xacro:macro>
+
+  <model name="wamv" canonical_link="${base_link}">
+    <!-- Слияние сохраняет штатные имена звеньев, двигателей и плагинов WAM-V. -->
+    <include merge="true">
+      <uri>model://wam-v</uri>
+    </include>
+    <xacro:probe_mounts/>
+  </model>
+</sdf>
