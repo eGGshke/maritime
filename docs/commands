@@ -1,0 +1,17 @@
+Перед отправкой команд проверь назначение выходов и допустимый PWM конкретных приводов.
+Пределы --servo-pwm-range принадлежат прямому MAVLink-мосту и не ограничивают сервис MAVROS.
+
+Управление рулевым штоком: (500,1500,2500 — проверить по паспорту)
+ros2 service call /mavros/cmd/command mavros_msgs/srv/CommandLong "{command: 183, param1: 1.0, param2: 1500.0}"
+
+Управление сервоприводом: (500,1500,2500 — проверить по паспорту)
+ros2 service call /mavros/cmd/command mavros_msgs/srv/CommandLong "{command: 183, param1: 9.0, param2: 1500.0}"
+
+Статус:
+ros2 topic echo --once /mavros/state
+
+Arm:
+ros2 service call /mavros/cmd/arming mavros_msgs/srv/CommandBool "{value: true}"
+
+Disarm:
+ros2 service call /mavros/cmd/arming mavros_msgs/srv/CommandBool "{value: false}"

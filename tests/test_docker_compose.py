@@ -1,0 +1,142 @@
+"""Проверки эффективной конфигурации Compose без запуска контейнеров."""
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+ENV_FILE = ROOT / ".env.example"
+COMPOSE_FILE = ROOT / "compose.yaml"
+WSLG_FILE = ROOT / "compose.wslg.yaml"
+DOCKER = "docker"
+SIMULATOR = "simulator"
+ROS2 = "ros2"
+MAVLINK = "mavlink"
+SERVICES = "services"
+ENVIRONMENT = "environment"
+COMMAND = "command"
+NETWORK = "network_mode"
+HOST_NETWORK = "host"
+LOOPBACK = "127.0.0.1"
+SERVICE_FILTER = "service_whitelist:=[^/mavros/cmd/command$]"
+CAPABILITIES = "capabilities:=[services,connectionGraph]"
+READ_ONLY_CAPABILITIES = "capabilities:=[connectionGraph]"
+SKIP = "Docker Compose v2 не установлен"
+CONFIG_TIMEOUT_S = 20
+ENTRYPOINT = ROOT / "docker" / "mavlink-entrypoint.sh"
+PYTHON_STUB = "#!/bin/bash\nprintf '%s\\n' \"$@\"\n"
+TCP_ARGS = ["-u", "-m", "tools.mavlink", "--web-host", LOOPBACK, "--web-port", "8767",
+            "--tcp-host", "192.168.1.10", "--tcp-port", "5760", "--servo-pwm-range", "1000", "2000"]
+UDP_SERVO_SETTINGS = {"MAVLINK_TRANSPORT": "udp", "MAVLINK_SOURCE_IP": "192.0.2.10", "MAVLINK_SYSTEM_ID": "42",
+                      "MAVLINK_SERVO_ENABLE": "1", "MAVLINK_SERVO_CHANNEL": "9", "MAVLINK_PWM_A": "500",
+                      "MAVLINK_PWM_B": "2500", "MAVLINK_PWM_MIN": "500", "MAVLINK_PWM_MAX": "2500"}
+UDP_ARGS = ["-u", "-m", "tools.mavlink", "--web-host", LOOPBACK, "--web-port", "8767", "--udp-host", "0.0.0.0",
+            "--udp-port", "14553", "--source-ip", "192.0.2.10", "--system-id", "42", "--servo-pwm-range", "500", "2500",
+            "--servo", "9", "500", "2500"]
+MISSING_SERVO_SETTINGS = {"MAVLINK_SERVO_ENABLE": "1", "MAVLINK_SYSTEM_ID": "42"}
+OVERRIDE_ARGS = ["--udp-port", "14554"]
+
+
+class DockerComposeTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.docker = shutil.which(DOCKER)
+        if cls.docker is None:
+            raise unittest.SkipTest(SKIP)
+        result = subprocess.run([cls.docker, "compose", "version"], capture_output=True, timeout=CONFIG_TIMEOUT_S)
+        if result.returncode:
+            raise unittest.SkipTest(SKIP)
+
+    def config(self, *, wslg=False, overrides=None):
+        env = os.environ.copy()
+        # Не используем реальные IP, порты и настройки локального оператора в тестах.
+        names = {line.partition("=")[0] for line in ENV_FILE.read_text().splitlines() if "=" in line and not line.startswith("#")}
+        for name in names | {"COMPOSE_FILE", "COMPOSE_PROFILES", "COMPOSE_ENV_FILES", "MARITIME_SOFTWARE_RENDERING"}:
+            env.pop(name, None)
+        env.update(overrides or {})
+        args = [self.docker, "compose", "--env-file", str(ENV_FILE), "-f", str(COMPOSE_FILE), "--profile", MAVLINK]
+        if wslg:
+            args.extend(("-f", str(WSLG_FILE)))
+        args.extend(("config", "--format", "json"))
+        result = subprocess.run(args, cwd=ROOT, env=env, capture_output=True, text=True, timeout=CONFIG_TIMEOUT_S)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_services_are_isolated_and_use_host_network(self):
+        services = self.config()[SERVICES]
+        self.assertEqual(set(services), {SIMULATOR, ROS2, MAVLINK})
+        for name, service in services.items():
+            self.assertEqual(service[NETWORK], HOST_NETWORK)
+            self.assertEqual(service["build"]["target"], name)
+            self.assertNotIn("ports", service)
+        self.assertEqual(services[MAVLINK]["profiles"], [MAVLINK])
+        self.assertEqual(services[MAVLINK][ENVIRONMENT]["MAVLINK_SERVO_ENABLE"], "0")
+        self.assertEqual(services[MAVLINK][ENVIRONMENT]["MAVLINK_PWM_MIN"], "1000")
+        self.assertEqual(services[MAVLINK][ENVIRONMENT]["MAVLINK_PWM_MAX"], "2000")
+        self.assertEqual(services[SIMULATOR][ENVIRONMENT]["WAMV_PORT"], "8766")
+        self.assertEqual(services[ROS2][ENVIRONMENT]["RMW_IMPLEMENTATION"], "rmw_cyclonedds_cpp")
+        self.assertEqual(services[ROS2][ENVIRONMENT]["ROS_STATIC_PEERS"], "192.168.1.10")
+        command = [arg.replace("$$", "$") for arg in services[ROS2][COMMAND]]
+        self.assertIn(f"address:={LOOPBACK}", command)
+        self.assertIn(SERVICE_FILTER, command)
+        self.assertIn(CAPABILITIES, command)
+
+    def test_ros2_network_settings_and_read_only_capability_are_configurable(self):
+        overrides = {"ROS_DOMAIN_ID": "7", "ROS_STATIC_PEERS": "192.0.2.10;192.0.2.20", "ROS_FOXGLOVE_PORT": "18000",
+                     "ROS_FOXGLOVE_CAPABILITIES": "[connectionGraph]"}
+        service = self.config(overrides=overrides)[SERVICES][ROS2]
+        self.assertEqual(service[ENVIRONMENT]["ROS_DOMAIN_ID"], "7")
+        self.assertEqual(service[ENVIRONMENT]["ROS_STATIC_PEERS"], overrides["ROS_STATIC_PEERS"])
+        self.assertIn("port:=18000", service[COMMAND])
+        self.assertIn(READ_ONLY_CAPABILITIES, service[COMMAND])
+
+    def test_wslg_override_preserves_simulator_volume_and_switches_command(self):
+        service = self.config(wslg=True)[SERVICES][SIMULATOR]
+        self.assertEqual(service[COMMAND], ["./start.command"])
+        targets = {volume["target"] for volume in service["volumes"]}
+        self.assertIn("/opt/maritime/run", targets)
+        self.assertIn("/tmp/.X11-unix", targets)
+        self.assertEqual(service[ENVIRONMENT]["QT_QPA_PLATFORM"], "xcb")
+
+
+class MavlinkEntrypointTest(unittest.TestCase):
+    def run_entrypoint(self, settings=None, args=()):
+        # Подменяем только исполнитель: команда и окружение проверяются без доступа к автопилоту.
+        with tempfile.TemporaryDirectory(dir=ROOT / "tests") as directory:
+            root = Path(directory)
+            entrypoint = root / "docker" / ENTRYPOINT.name
+            entrypoint.parent.mkdir()
+            shutil.copyfile(ENTRYPOINT, entrypoint)
+            python = root / ".venv" / "bin" / "python"
+            python.parent.mkdir(parents=True)
+            python.write_text(PYTHON_STUB)
+            python.chmod(0o700)
+            env = {key: value for key, value in os.environ.items() if not key.startswith("MAVLINK_")}
+            env.update(settings or {})
+            return subprocess.run(["bash", str(entrypoint), *args], env=env, capture_output=True, text=True,
+                                  timeout=CONFIG_TIMEOUT_S)
+
+    def test_default_is_passive_tcp(self):
+        result = self.run_entrypoint()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), TCP_ARGS)
+
+    def test_configured_udp_servo_and_pwm_range_are_forwarded(self):
+        result = self.run_entrypoint(UDP_SERVO_SETTINGS)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), UDP_ARGS)
+
+    def test_missing_servo_settings_fail_before_start(self):
+        result = self.run_entrypoint(MISSING_SERVO_SETTINGS)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+
+    def test_explicit_arguments_override_environment(self):
+        result = self.run_entrypoint(UDP_SERVO_SETTINGS, OVERRIDE_ARGS)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ["-u", "-m", "tools.mavlink", *OVERRIDE_ARGS])

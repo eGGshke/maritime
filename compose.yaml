@@ -1,0 +1,72 @@
+services:
+  simulator:
+    build:
+      context: .
+      target: simulator
+      args:
+        MARITIME_BUILD_JOBS: ${MARITIME_BUILD_JOBS:-4}
+    platform: linux/amd64
+    # Gazebo Transport и локальное управление сохраняют loopback хоста Linux.
+    network_mode: host
+    init: true
+    stop_grace_period: 20s
+    environment:
+      WAMV_PORT: ${WAMV_PORT:-8766}
+      MARITIME_LOG_HOST: ${MARITIME_LOG_HOST:-0.0.0.0}
+      MARITIME_LOG_PORT: ${MARITIME_LOG_PORT:-5760}
+      MARITIME_TELEMETRY_HOST: ${MARITIME_TELEMETRY_HOST:-0.0.0.0}
+      MARITIME_TELEMETRY_PORT: ${MARITIME_TELEMETRY_PORT:-5761}
+      LIBGL_ALWAYS_SOFTWARE: ${MARITIME_SOFTWARE_RENDERING:-1}
+      WAMV_RECORD_DISABLE: ${WAMV_RECORD_DISABLE:-0}
+    volumes:
+      - simulator-run:/opt/maritime/run
+
+  ros2:
+    build:
+      context: .
+      target: ros2
+    # DDS использует динамические UDP-порты и объявления сетевых адресов.
+    network_mode: host
+    init: true
+    environment:
+      RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+      ROS_AUTOMATIC_DISCOVERY_RANGE: ${ROS_AUTOMATIC_DISCOVERY_RANGE:-SUBNET}
+      ROS_STATIC_PEERS: ${ROS_STATIC_PEERS-192.168.1.10}
+    command:
+      - ros2
+      - launch
+      - foxglove_bridge
+      - foxglove_bridge_launch.xml
+      - address:=${ROS_FOXGLOVE_HOST:-127.0.0.1}
+      - port:=${ROS_FOXGLOVE_PORT:-8765}
+      - capabilities:=${ROS_FOXGLOVE_CAPABILITIES:-[services,connectionGraph]}
+      - service_whitelist:=[^/mavros/cmd/command$$]
+
+  mavlink:
+    profiles: [mavlink]
+    build:
+      context: .
+      target: mavlink
+    network_mode: host
+    init: true
+    # По умолчанию только телеметрия; управление включается явно.
+    environment:
+      MAVLINK_TRANSPORT: ${MAVLINK_TRANSPORT:-tcp}
+      MAVLINK_TCP_HOST: ${MAVLINK_TCP_HOST:-192.168.1.10}
+      MAVLINK_TCP_PORT: ${MAVLINK_TCP_PORT:-5760}
+      MAVLINK_UDP_HOST: ${MAVLINK_UDP_HOST:-0.0.0.0}
+      MAVLINK_UDP_PORT: ${MAVLINK_UDP_PORT:-14553}
+      MAVLINK_SOURCE_IP: ${MAVLINK_SOURCE_IP-192.168.1.10}
+      MAVLINK_WEB_HOST: ${MAVLINK_WEB_HOST:-127.0.0.1}
+      MAVLINK_WEB_PORT: ${MAVLINK_WEB_PORT:-8767}
+      MAVLINK_SYSTEM_ID: ${MAVLINK_SYSTEM_ID:-}
+      MAVLINK_SERVO_ENABLE: ${MAVLINK_SERVO_ENABLE:-0}
+      MAVLINK_SERVO_CHANNEL: ${MAVLINK_SERVO_CHANNEL:-}
+      MAVLINK_PWM_A: ${MAVLINK_PWM_A:-}
+      MAVLINK_PWM_B: ${MAVLINK_PWM_B:-}
+      MAVLINK_PWM_MIN: ${MAVLINK_PWM_MIN:-1000}
+      MAVLINK_PWM_MAX: ${MAVLINK_PWM_MAX:-2000}
+
+volumes:
+  simulator-run:

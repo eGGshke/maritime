@@ -7,8 +7,10 @@
 ## Быстрый старт
 
 - **Windows / WSL2** — [инструкция развёртывания](docs/now/WSL2.md). В Ubuntu выполнить `./install-wsl.sh`, затем команды сборки и запуска ниже. Foxglove Desktop подключается из Windows.
+- **Docker Compose** — [инструкция](docs/now/DOCKER.md). `docker compose up -d --build` поднимает Gazebo Jetty с мостом и ROS2 Lyrical с Foxglove Bridge; отдельный MAVLink-мост включается профилем `mavlink`.
 - `./build.command` — сборка плагинов. `./start.command` — сервер, мост и окно Gazebo (на macOS также открывает Foxglove). `./start.command --headless` — без окна Gazebo. Нужны `.venv` и [зависимости](requirements.txt).
 - `./gui.command` — открыть окно Gazebo. `./stop.command` — остановить стенд. Логи — `run/*.log`.
+- **Локальная сеть** — при обычном запуске журналы доступны по TCP 5760, телеметрия только на чтение по Foxglove WebSocket 5761. Адреса и порты настраиваются; [подключение и WSL2](docs/now/NETWORK.md).
 - **Foxglove** — `ws://127.0.0.1:8766`, [единая раскладка WAM-V](foxglove/WAM-V.json) для управления судном и окружением. Для терминала Gazebo выполнить `source env.sh` из корня проекта.
 - **MCAP** — формат записи сообщений. Файлы — `run/recordings/*.mcap`. Каталог задаёт `WAMV_RECORD_DIR`, запись отключает `WAMV_RECORD_DISABLE=1`.
 

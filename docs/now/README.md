@@ -4,7 +4,9 @@
 
 В версии `ec44582` Foxglove Desktop управляет моделью WAM-V через Python-мост и Gazebo Transport. Запуск и примеры команд приведены в [руководстве стенда](../../README.md).
 
-[Развёртывание на Windows (WSL2) и macOS](WSL2.md).
+[Развёртывание на Windows (WSL2) и macOS](WSL2.md) ·
+[Сетевые журналы и телеметрия](NETWORK.md) ·
+[Развёртывание через Docker Compose](DOCKER.md).
 
 ## Основные задачи
 

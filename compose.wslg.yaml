@@ -1,0 +1,14 @@
+# Необязательный GUI для Docker Engine, работающего непосредственно в WSL2.
+services:
+  simulator:
+    command: ["./start.command"]
+    environment:
+      DISPLAY: ${DISPLAY:-:0}
+      QT_QPA_PLATFORM: xcb
+      LIBGL_ALWAYS_SOFTWARE: ${MARITIME_SOFTWARE_RENDERING:-0}
+      LD_LIBRARY_PATH: /usr/lib/wsl/lib
+    volumes:
+      - /mnt/wslg/.X11-unix:/tmp/.X11-unix:ro
+      - /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro
+    devices:
+      - /dev/dxg:/dev/dxg

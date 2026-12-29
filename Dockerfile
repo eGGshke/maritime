@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1
+FROM ubuntu:26.04 AS python-base
+ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WORKDIR /opt/maritime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates build-essential python3 python3-dev python3-venv \
+    && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt foxglove/requirements-mavlink.txt /tmp/requirements/
+RUN python3 -m venv --system-site-packages .venv \
+    && .venv/bin/python -m pip install --no-cache-dir \
+        -r /tmp/requirements/requirements.txt -r /tmp/requirements/requirements-mavlink.txt
+
+# Независимый клиент MAVLink Router: Gazebo и ROS2 для него не нужны.
+FROM python-base AS mavlink
+COPY tools/mavlink/ tools/mavlink/
+COPY docker/mavlink-entrypoint.sh docker/mavlink-entrypoint.sh
+ENTRYPOINT ["/bin/bash", "/opt/maritime/docker/mavlink-entrypoint.sh"]
+CMD []
+
+# Нативные Linux-плагины собираются в образе с тем же SDK, который их загружает.
+FROM python-base AS simulator
+RUN apt-get update && apt-get install -y --no-install-recommends curl gnupg \
+    && curl -fsSL https://packages.osrfoundation.org/gazebo.gpg -o /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg \
+    && printf 'deb [arch=%s signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] https://packages.osrfoundation.org/gazebo/ubuntu-stable resolute main\n' \
+        "$(dpkg --print-architecture)" > /etc/apt/sources.list.d/gazebo-stable.list \
+    && apt-get update && apt-get install -y --no-install-recommends \
+        gz-jetty libgz-sim10-dev libgz-gui10-dev libgz-common7-graphics-dev \
+        cmake pkg-config git lsof procps iproute2 mesa-utils libgl1-mesa-dri \
+        libeigen3-dev libxcb-cursor0 python3-gz-transport15 python3-gz-msgs12 \
+    && rm -rf /var/lib/apt/lists/*
+COPY . .
+ARG MARITIME_BUILD_JOBS=4
+RUN ./build.command
+CMD ["./start.command", "--headless"]
+
+# Официальный ROS2-образ уже содержит правильный apt-репозиторий Resolute.
+# Используем удалённый MAVROS; второй экземпляр автопилотного моста не запускаем.
+FROM ros:lyrical-ros-base-resolute AS ros2
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ros-lyrical-rmw-cyclonedds-cpp ros-lyrical-mavros-msgs \
+        ros-lyrical-foxglove-bridge iproute2 iputils-ping tcpdump \
+    && rm -rf /var/lib/apt/lists/*
+ENV RMW_IMPLEMENTATION=rmw_cyclonedds_cpp PYTHONUNBUFFERED=1
+WORKDIR /opt/maritime

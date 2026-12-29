@@ -1,0 +1,161 @@
+# Maritime в Docker Compose
+
+Целевое окружение: Docker Engine и плагин Compose v2 непосредственно в
+Ubuntu 26.04 (WSL2 mirrored или Linux amd64). Обычный запуск macOS через
+Homebrew и Gazebo Harmonic остаётся без изменений. Docker Desktop не
+заменяет сетевой стек самой WSL: для связи DDS с удалённым ROS2 рекомендуется
+именно Docker Engine внутри Ubuntu. На macOS не подтверждён DDS-доступ к LAN
+из Docker Desktop; образ симулятора amd64 потребует эмуляции на Apple Silicon.
+
+## Состав стенда
+
+| Сервис Compose | Образ и зависимости | Подключение по умолчанию |
+|---|---|---|
+| `simulator` | Ubuntu 26.04, Gazebo Jetty, CMake, C++ SDK, Python bindings, виртуальное окружение и плагины Maritime | `ws://127.0.0.1:8766` управление, TCP 5760 журналы, WebSocket 5761 телеметрия только для чтения |
+| `ros2` | Официальный `ros:lyrical-ros-base-resolute`, Cyclone DDS, MAVROS messages, Foxglove Bridge | `ws://127.0.0.1:8765` |
+| `mavlink` | Ubuntu 26.04, Python, pymavlink, Foxglove SDK | `ws://127.0.0.1:8767`, профиль `mavlink` |
+
+ROS2-контейнер подключается к уже работающему на `192.168.1.10` MAVROS.
+Не запускает второй MAVROS, MAVLink Router или автопилот. Прямой MAVLink-мост
+не требуется для работы ROS2. Gazebo и его Python-мост работают в одном
+контейнере, поэтому сохраняют прежний Gazebo Transport на loopback.
+Это три самостоятельных процесса/контейнера, а не новый ROS-адаптер Gazebo.
+
+Foxglove Desktop или существующий веб-клиент остаются интерфейсом пользователя.
+`foxglove_bridge` — WebSocket-сервер, а не веб-сайт Foxglove Studio.
+Собственный образ Studio не включён: закрытый/недоступный registry не является
+зависимостью этого стенда.
+
+## Запуск
+
+Установить Docker Engine и Compose v2 по инструкции Docker для Ubuntu.
+Из корня репозитория один раз скопировать настройки:
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+`.env` — локальные настройки, не попадает в Git. Измените IP удалённого ROS2,
+domain ID и порты при необходимости. При смене конфигурации выполните
+`docker compose up -d` повторно; после изменения исходников — `--build`.
+На хосте не нужно устанавливать ROS2, Gazebo, Python-пакеты и C++ SDK отдельно.
+Первичная сборка загружает системные пакеты и компилирует плагины; для неё
+нужен доступ к официальным репозиториям Ubuntu, OSRF, ROS и PyPI.
+Параллелизм сборки задаётся `MARITIME_BUILD_JOBS`.
+
+Запуск только одного сервиса:
+
+```bash
+docker compose up -d --build ros2
+docker compose up -d --build simulator
+docker compose --profile mavlink up -d --build mavlink
+```
+
+Последняя команда включает пассивный приём TCP MAVLink. Для UDP установите
+`MAVLINK_TRANSPORT=udp`, `MAVLINK_UDP_PORT` и `MAVLINK_SOURCE_IP` в `.env`,
+затем повторите запуск профиля. Можно также заменить параметры разовым
+вызовом (не одновременно со штатным контейнером):
+
+```bash
+docker compose --profile mavlink stop mavlink
+docker compose --profile mavlink run --rm mavlink \
+  --udp-port 14553 --source-ip 192.168.1.10
+```
+
+Если нужен прямой сервис кнопок A/B, проверьте назначение выхода и PWM по
+паспорту привода. В `.env` задайте `MAVLINK_SYSTEM_ID`, `MAVLINK_SERVO_CHANNEL`,
+`MAVLINK_PWM_A`, `MAVLINK_PWM_B`, `MAVLINK_PWM_MIN`, `MAVLINK_PWM_MAX`
+и только затем `MAVLINK_SERVO_ENABLE=1`. Эквивалентные параметры CLI —
+`--servo`, `--system-id`, `--servo-pwm-range`. См.
+[контракт MAVLink](../../foxglove/README-MAVLink.md).
+Ни Compose, ни загрузка образов сами не отправляют команды исполнительным
+механизмам.
+
+## ROS2 и Foxglove
+
+Открыть в Foxglove `ws://127.0.0.1:8765`. В ROS2-контейнере принудительно
+выбран `rmw_cyclonedds_cpp`, так же как на компьютере с MAVROS Humble.
+Тип `mavros_msgs/srv/CommandLong` установлен локально. Для соединения с
+удалённым ROS2 используются `ROS_DOMAIN_ID`, `ROS_AUTOMATIC_DISCOVERY_RANGE`
+и `ROS_STATIC_PEERS` из `.env` (несколько peer-адресов через `;`).
+
+Диагностика из контейнера:
+
+```bash
+docker compose exec ros2 /ros_entrypoint.sh ros2 topic list -t --no-daemon --spin-time 15
+docker compose exec ros2 /ros_entrypoint.sh ros2 service list -t --no-daemon --spin-time 20
+docker compose exec ros2 /ros_entrypoint.sh ros2 interface show mavros_msgs/srv/CommandLong
+docker compose exec ros2 bash
+# В интерактивном bash при необходимости: source /opt/ros/lyrical/setup.bash
+```
+
+Для панели Service Call разрешён только `/mavros/cmd/command`. Этот сервис
+принимает **разные MAVLink-команды**, а не только управление сервоприводом;
+Foxglove Bridge не проверяет PWM. Привязка по умолчанию — 127.0.0.1.
+При необходимости предоставить телеметрию другим компьютерам, сначала
+отключите вызов сервисов (`ROS_FOXGLOVE_CAPABILITIES=[connectionGraph]`),
+затем измените `ROS_FOXGLOVE_HOST` на нужный адрес и ограничьте порт
+брандмауэром. Не публикуйте управляющий сервис в недоверенной сети.
+
+## Сеть и WSL2
+
+Compose использует `network_mode: host` вместо проброса отдельных портов:
+DDS должен объявлять доступные удалённому компьютеру адреса и принимать
+динамические UDP-порты. Docker Engine должен работать в той же Ubuntu WSL2,
+где настроен mirrored networking и ранее подтверждена связь с ROS2.
+Разрешите в брандмауэре Hyper-V только необходимый UDP-диапазон DDS
+для используемого domain ID и доверенного IP, а также нужные TCP-порты
+для [журналов и телеметрии](NETWORK.md). Docker Compose сам не меняет правила
+Windows. Порты всех сервисов разделены; не запускайте параллельно штатные
+сценарии `start.command` и Compose на одинаковых портах.
+
+Если Gazebo не получает сообщения на loopback, см. диагностику в
+[WSL2.md](WSL2.md). Host networking в Docker Desktop требует отдельного
+включения и не гарантирует обнаружение DDS из LAN; рекомендованный вариант
+для Windows — нативный Docker Engine в Ubuntu WSL2.
+
+## GUI Gazebo в WSLg (необязательно)
+
+Без дополнительных настроек симулятор работает без окна, с программным
+OpenGL (`MARITIME_SOFTWARE_RENDERING=1` по умолчанию). Для WSLg предусмотрен
+отдельный override, использующий X11 и GPU-устройство `/dev/dxg`:
+
+```bash
+docker compose stop simulator
+docker compose -f compose.yaml -f compose.wslg.yaml up -d --build simulator
+```
+
+Требуются работающие WSLg, `DISPLAY`, `/mnt/wslg/.X11-unix`,
+`/usr/lib/wsl/lib` и `/dev/dxg` в Ubuntu. При необходимости можно включить
+программный режим `MARITIME_SOFTWARE_RENDERING=1` даже с GUI. Реальная
+отрисовка и доступ к GPU требуют проверки на целевой машине.
+
+## Журналы, записи и остановка
+
+```bash
+docker compose ps
+docker compose logs -f ros2
+docker compose exec simulator tail -f run/server.log run/bridge.log
+docker compose cp simulator:/opt/maritime/run ./docker-run-copy
+docker compose down
+```
+
+Потоки симулятора запускаются и останавливаются вместе с `start.command`.
+Именованный том `simulator-run` сохраняет журналы и MCAP после `down`;
+`down -v` удалит его содержимое. После запуска нового сеанса журналы
+перезаписываются, предыдущие MCAP сохраняются.
+
+## Проверки после сборки
+
+```bash
+docker compose config
+docker compose run --rm --no-deps simulator ctest --test-dir build --output-on-failure
+docker compose run --rm --no-deps simulator .venv/bin/python -m unittest discover -s tests -t .
+```
+
+Сквозную проверку ROS2-сервисов и Gazebo следует выполнять в WSL2/LAN;
+проверки структуры Compose и unit-тесты не подтверждают связь с реальным
+автопилотом. Ссылки: [Docker host networking](https://docs.docker.com/engine/network/drivers/host/),
+[ROS Docker Official Image](https://hub.docker.com/_/ros),
+[Gazebo Jetty](https://gazebosim.org/docs/jetty/install_ubuntu/).
