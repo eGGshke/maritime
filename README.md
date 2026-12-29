@@ -168,3 +168,21 @@ PYTHON
 - SDF — физическая симуляция катера и окружающей среды.
 - URDF — описание конструкции катера для ROS 2
 - Xacro — параметрическая генерация моделей и повторное использование компонентов.
+
+### Управление Docker
+```
+# Запустить все сервисы с аппаратным ускорением Gazebo
+docker compose -f compose.yaml -f compose.wslg.yaml --profile mavlink up -d
+
+# Состояние всех контейнеров
+docker compose --profile mavlink ps -a
+
+# Логи всех сервисов
+docker compose --profile mavlink logs -f
+
+# Проверка аппаратного ускорения
+docker compose exec simulator glxinfo -B | grep -E 'Accelerated|renderer string'
+
+# Проверка доступных топиков ROS 2
+docker compose exec ros2 /ros_entrypoint.sh ros2 topic list
+```
