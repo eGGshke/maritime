@@ -1,0 +1,8 @@
+"""Параметры независимого сетевого доступа к телеметрии."""
+
+TELEMETRY_HOST_ENV = "MARITIME_TELEMETRY_HOST"
+TELEMETRY_PORT_ENV = "MARITIME_TELEMETRY_PORT"
+TELEMETRY_HOST = "0.0.0.0"
+DISABLED_PORT = 0
+TELEMETRY_SERVER_NAME = "Sydney Regatta · WAM-V · Telemetry"
+INVALID_TELEMETRY_PORT = "MARITIME_TELEMETRY_PORT должен быть в диапазоне 0–65535."

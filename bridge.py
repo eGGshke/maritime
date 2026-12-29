@@ -50,6 +50,7 @@ from bridge.telemetry.engine import EngineTelemetry
 from bridge.telemetry.pose import on_pose
 from bridge.metrics import METRICS_SCHEMA, METRICS_TOPIC
 from bridge.metrics.environment import EnvironmentMetrics
+from bridge.network.telemetry import start_telemetry_server
 from bridge.recording import RECORDING_STATE_TOPIC, ENABLED
 from bridge.recording.session import start_recording, record_event
 
@@ -105,6 +106,7 @@ if __name__ == MAIN_MODULE:
     transport = EngineTransport(node)
     controller = EngineController(transport, state)
     server = None
+    telemetry_server = None
     environment_telemetry = None
 
     try:
@@ -139,6 +141,7 @@ if __name__ == MAIN_MODULE:
                 ),
             ],
         )
+        telemetry_server = start_telemetry_server()
 
         while True:
             started = time.monotonic()
@@ -163,8 +166,12 @@ if __name__ == MAIN_MODULE:
     finally:
         try:
             try:
-                if server is not None:
-                    server.stop()
+                try:
+                    if telemetry_server is not None:
+                        telemetry_server.stop()
+                finally:
+                    if server is not None:
+                        server.stop()
             finally:
                 controller.close()
         finally:

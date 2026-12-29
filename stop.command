@@ -32,18 +32,21 @@ stop_orphan_server() {
     fi
 }
 
-if [[ -r run/session.pid ]] && read -r server bridge gui < run/session.pid; then
+if [[ -r run/session.pid ]] && read -r server bridge gui log_server < run/session.pid; then
     if session_gui_process "$gui"; then kill -TERM "$gui" 2>/dev/null || true; fi
     stop_if_matching "$bridge" "$PWD/bridge.py"
     stop_if_matching "$server" "$WORLD"
+    stop_if_matching "${log_server:-0}" '-m tools.logstream'
 fi
 
-# A lost session PID file must not prevent cleanup of orphaned servers.
+# A lost session PID file must not prevent cleanup of orphaned project servers.
 processes=$(ps -e -ww -o pid=,ppid=,command=)
 failed=0
 while read -r pid ppid command; do
     if [[ "$ppid" == "$ORPHAN_PARENT_PID" ]] && is_world_server_command "$command"; then
         stop_orphan_server "$pid" || failed=1
+    elif [[ "$ppid" == "$ORPHAN_PARENT_PID" && "$command" == *' -m tools.logstream '* ]]; then
+        stop_if_matching "$pid" '-m tools.logstream'
     fi
 done <<< "$processes"
 exit "$failed"
