@@ -1,4 +1,4 @@
-"""Приём и публикация телеметрии без передачи MAVLink-команд."""
+"""Публикация телеметрии и привязка команд к текущему соединению."""
 
 import logging
 import math
@@ -93,12 +93,14 @@ def _new_parser(parser_factory):
     return parser
 
 
-def _publish_data(parser, data, publisher):
+def _publish_data(parser, data, publisher, servo, connection, sender=None):
     for message in parser.parse_buffer(data) or ():
+        if servo is not None:
+            servo.observe(message, connection, sender)
         publisher.publish(message)
 
 
-def receive_udp(udp_socket, parser_factory, publisher, source_ip=None):
+def receive_udp(udp_socket, parser_factory, publisher, source_ip=None, servo=None):
     # Отдельный декодер на отправителя: данные разных UDP-потоков не смешиваются.
     parsers = {}
     udp_socket.settimeout(RECEIVE_TIMEOUT_S)
@@ -111,10 +113,10 @@ def receive_udp(udp_socket, parser_factory, publisher, source_ip=None):
             continue
         if sender not in parsers:
             parsers[sender] = _new_parser(parser_factory)
-        _publish_data(parsers[sender], data, publisher)
+        _publish_data(parsers[sender], data, publisher, servo, udp_socket, sender)
 
 
-def _receive_tcp_stream(connection, parser, publisher):
+def _receive_tcp_stream(connection, parser, publisher, servo):
     # TCP не сохраняет границы пакетов MAVLink; декодер хранит остаток кадра.
     while True:
         try:
@@ -127,10 +129,10 @@ def _receive_tcp_stream(connection, parser, publisher):
         if not data:
             LOGGER.info(TCP_EOF_MESSAGE)
             return
-        _publish_data(parser, data, publisher)
+        _publish_data(parser, data, publisher, servo, connection)
 
 
-def receive_tcp(host, port, parser_factory, publisher):
+def receive_tcp(host, port, parser_factory, publisher, servo=None):
     """Подключается к роутеру и восстанавливает соединение без перезапуска Foxglove."""
     while True:
         LOGGER.info(TCP_CONNECT_MESSAGE, host, port)
@@ -143,6 +145,10 @@ def receive_tcp(host, port, parser_factory, publisher):
                 LOGGER.info(TCP_CONNECTED_MESSAGE)
                 connection.settimeout(RECEIVE_TIMEOUT_S)
                 # Остаток неполного кадра от старого соединения отбрасывается.
-                _receive_tcp_stream(connection, _new_parser(parser_factory), publisher)
+                try:
+                    _receive_tcp_stream(connection, _new_parser(parser_factory), publisher, servo)
+                finally:
+                    if servo is not None:
+                        servo.disconnect()
         LOGGER.info(TCP_RECONNECT_MESSAGE, TCP_RECONNECT_DELAY_S)
         time.sleep(TCP_RECONNECT_DELAY_S)

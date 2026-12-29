@@ -790,6 +790,43 @@
       "defaultExpanded": false,
       "foxglovePanelTitle": "Синхронизация времени · TIMESYNC"
     },
+    "CallService!servoA": {
+      "serviceName": "/mavlink/servo/control",
+      "requestPayload": "{\"position\":\"A\"}",
+      "layout": "vertical",
+      "timeoutSeconds": 5,
+      "editingMode": false,
+      "foxglovePanelTitle": "Сервопривод · A",
+      "buttonText": "Положение A",
+      "buttonTooltip": "Отправить PWM A, заданный при запуске моста через --servo",
+      "buttonColor": "#1565a7"
+    },
+    "CallService!servoB": {
+      "serviceName": "/mavlink/servo/control",
+      "requestPayload": "{\"position\":\"B\"}",
+      "layout": "vertical",
+      "timeoutSeconds": 5,
+      "editingMode": false,
+      "foxglovePanelTitle": "Сервопривод · B",
+      "buttonText": "Положение B",
+      "buttonTooltip": "Отправить PWM B, заданный при запуске моста через --servo",
+      "buttonColor": "#08715f"
+    },
+    "RawMessages!servoResult": {
+      "topicPath": "/mavlink/servo/result",
+      "defaultExpanded": true,
+      "foxglovePanelTitle": "Результат нажатия · sent = отправлено"
+    },
+    "RawMessages!servoAck": {
+      "topicPath": "/mavlink/COMMAND_ACK",
+      "defaultExpanded": true,
+      "foxglovePanelTitle": "Ответ автопилота · command = 183"
+    },
+    "RawMessages!servoPwm": {
+      "topicPath": "/mavlink/SERVO_OUTPUT_RAW",
+      "defaultExpanded": true,
+      "foxglovePanelTitle": "Выходы PWM, мкс · SERVO_OUTPUT_RAW"
+    },
     "Tab!7144d887b955": {
       "activeTabIdx": 0,
       "tabs": [
@@ -1046,6 +1083,30 @@
               "splitPercentage": 50.0
             },
             "splitPercentage": 50
+          }
+        },
+        {
+          "title": "Команды",
+          "layout": {
+            "direction": "column",
+            "first": {
+              "direction": "row",
+              "first": "CallService!servoA",
+              "second": "CallService!servoB",
+              "splitPercentage": 50
+            },
+            "second": {
+              "direction": "row",
+              "first": {
+                "direction": "column",
+                "first": "RawMessages!servoResult",
+                "second": "RawMessages!servoAck",
+                "splitPercentage": 42
+              },
+              "second": "RawMessages!servoPwm",
+              "splitPercentage": 50
+            },
+            "splitPercentage": 25
           }
         }
       ]

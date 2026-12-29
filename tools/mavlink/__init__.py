@@ -1,4 +1,4 @@
-"""Контракт пассивного MAVLink → Foxglove моста."""
+"""Контракт телеметрии MAVLink и опционального управления сервоприводом."""
 
 import math
 
@@ -38,6 +38,21 @@ ARG_TCP_HOST = "--tcp-host"
 ARG_TCP_PORT = "--tcp-port"
 ARG_SOURCE_IP = "--source-ip"
 ARG_SYSTEM_ID = "--system-id"
+ARG_SERVO = "--servo"
+ARG_SERVO_PWM_RANGE = "--servo-pwm-range"
+SERVO_METAVAR = ("CHANNEL", "PWM_A", "PWM_B")
+SERVO_RANGE_METAVAR = ("MIN_US", "MAX_US")
+HELP_SERVO = "Разрешить кнопки A/B для одного выхода. Требуется --system-id, для UDP также --source-ip."
+HELP_SERVO_PWM_RANGE = "Допустимые PWM в мкс включительно (по умолчанию 1000 2000)."
+SERVO_SOURCE_ID = 250
+SERVO_CHANNELS = range(1, 17)
+SERVO_PWM_DEFAULT_RANGE = (1000, 2000)
+SERVO_PWM_MAX_US = 65535
+SERVO_TARGET_ERROR = "Укажите --system-id автопилота (1–255, кроме 250 — ID моста)."
+SERVO_SOURCE_ERROR = "Для управления по UDP укажите --source-ip маршрутизатора."
+SERVO_LIMIT_ERROR = "Для --servo-pwm-range требуется 0 < MIN_US < MAX_US <= 65535."
+SERVO_RANGE_ERROR = "Для --servo задайте выход 1–16 и два разных PWM в диапазоне %d–%d мкс."
+SERVO_START = "Управление доступно всем клиентам WebSocket: система %d, SERVO%d, A=%d мкс, B=%d мкс (пределы %d–%d мкс)"
 ARG_WEB_HOST = "--web-host"
 ARG_WEB_PORT = "--web-port"
 HELP_SOURCE_IP = "Принимать UDP только от указанного IPv4-адреса."
@@ -61,6 +76,44 @@ TCP_RECONNECT_MESSAGE = "Повторное подключение через %g
 CHANNEL_MESSAGE = "Обнаружен топик %s"
 LOG_FORMAT = "%(levelname)s: %(message)s"
 MAIN_MODULE = "__main__"
+
+HEARTBEAT = "HEARTBEAT"
+HEARTBEAT_MAX_AGE_S = 3.0
+SERVO_SERVICE = "/mavlink/servo/control"
+SERVO_RESULT_TOPIC = "/mavlink/servo/result"
+SERVO_TYPE = "ServoControl"
+SERVO_REQUEST = "ServoRequest"
+SERVO_REPLY = "ServoReply"
+POSITION = "position"
+POSITIONS = ("A", "B")
+RESULT = "result"
+CHANNEL = "channel"
+PWM_US = "pwm_us"
+DISABLED = "disabled"
+INVALID = "invalid"
+OFFLINE = "offline"
+BUSY = "busy"
+SENT = "sent"
+UNKNOWN = "unknown"
+SEND_ERROR = "Ошибка отправки команды сервопривода: %s"
+JSON_SCHEMA = "jsonschema"
+SERVO_REQUEST_SCHEMA = {
+    "type": "object",
+    "properties": {POSITION: {"type": "string", "enum": POSITIONS}},
+    "required": [POSITION],
+    "additionalProperties": False,
+}
+SERVO_REPLY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        POSITION: {"type": "string", "enum": POSITIONS},
+        RESULT: {"type": "string", "enum": [DISABLED, INVALID, OFFLINE, BUSY, SENT, UNKNOWN]},
+        CHANNEL: {"type": "integer"},
+        PWM_US: {"type": "integer"},
+    },
+    "required": [RESULT],
+    "additionalProperties": False,
+}
 
 MILLI = 0.001
 CENTI = 0.01

@@ -1,4 +1,4 @@
-"""Проверки раскладки и пассивного TCP/UDP-моста без реального автопилота."""
+"""Проверки раскладки и TCP/UDP-моста без реального автопилота."""
 
 from contextlib import redirect_stderr
 import io
@@ -6,11 +6,14 @@ import json
 import math
 from pathlib import Path
 import socket
+import sys
+from types import ModuleType
 import unittest
 from unittest.mock import MagicMock, Mock, call, patch
 
 from tools.mavlink import DERIVED_FIELDS, PACKET_TYPE, SOURCE_COMPONENT, SOURCE_SYSTEM
 from tools.mavlink import bridge
+from tools.mavlink import __main__ as cli
 from tools.mavlink.__main__ import parse_args
 from tools.mavlink.bridge import TelemetryPublisher, encode_message, receive_tcp, receive_udp
 
@@ -47,6 +50,29 @@ BRIDGE_LOGGER = "tools.mavlink.bridge"
 INFO_LEVEL = "INFO"
 PYMAVLINK_UNAVAILABLE = "pymavlink не установлен; требуется foxglove/requirements-mavlink.txt"
 HEARTBEAT_TOPIC = "/mavlink/HEARTBEAT"
+ACK_TOPIC = "/mavlink/COMMAND_ACK"
+RESULT_TOPIC = "/mavlink/servo/result"
+SERVO_TOPIC = "/mavlink/SERVO_OUTPUT_RAW"
+COMMAND_TAB = "Команды"
+SERVO_SERVICE = "/mavlink/servo/control"
+SERVICE_PANEL = "CallService!"
+BUTTONS = [{"position": "A"}, {"position": "B"}]
+SYSTEM_ARG = ("--system-id", "42")
+SERVO_ARG = ("--servo", "9", "1350", "1650")
+PWM_RANGE_ARG = "--servo-pwm-range"
+WIDE_RANGE = (PWM_RANGE_ARG, "500", "2500")
+WIDE_SERVO = ("--servo", "9", "500", "2500")
+NARROW_RANGE = (PWM_RANGE_ARG, "1400", "1600")
+MAVLINK_MODULE = "pymavlink"
+DIALECTS_MODULE = "pymavlink.dialects"
+V20_MODULE = "pymavlink.dialects.v20"
+SERVO_MODULE = "tools.mavlink.servo"
+FOXGLOVE_MODULE = "foxglove"
+CLI_PARSE_ARGS = "parse_args"
+TCP_RECEIVE = "receive_tcp"
+UDP_RECEIVE = "receive_udp"
+SOCKET_FACTORY = "socket"
+SERVO_KWARG = "servo"
 
 
 def message(kind, values, system_id=1):
@@ -65,20 +91,29 @@ class MavlinkFoxgloveTest(unittest.TestCase):
         configs = layout["configById"]
         visited = set()
         raw_types = set()
+        commands = []
+        feedback = set()
 
-        def visit(node):
+        def visit(node, command_tab=False):
             if isinstance(node, dict):
-                visit(node["first"])
-                visit(node["second"])
+                visit(node["first"], command_tab)
+                visit(node["second"], command_tab)
                 return
             self.assertNotIn(node, visited)
             visited.add(node)
             config = configs[node]
             if node.startswith("Tab!"):
                 for tab in config["tabs"]:
-                    visit(tab["layout"])
+                    visit(tab["layout"], tab["title"] == COMMAND_TAB)
+            elif node.startswith(SERVICE_PANEL):
+                self.assertTrue(command_tab)
+                self.assertEqual(config["serviceName"], SERVO_SERVICE)
+                commands.append(json.loads(config["requestPayload"]))
             elif node.startswith("RawMessages!"):
                 topic = config["topicPath"]
+                if command_tab:
+                    feedback.add(topic)
+                    return
                 self.assertTrue(topic.startswith(TOPIC_PREFIX))
                 kind = topic.removeprefix(TOPIC_PREFIX)
                 self.assertIn(kind, fields)
@@ -98,6 +133,61 @@ class MavlinkFoxgloveTest(unittest.TestCase):
         self.assertEqual(visited, set(configs))
         self.assertEqual(raw_types, set(fields))
         self.assertEqual(len(raw_types), 26)
+        self.assertEqual(commands, BUTTONS)
+        self.assertEqual(feedback, {RESULT_TOPIC, ACK_TOPIC, SERVO_TOPIC})
+
+    def test_servo_options_require_explicit_route_and_two_valid_presets(self):
+        self.assertIsNone(parse_args([]).servo)
+        for route in (TCP_ARGS, SOURCE_ARG):
+            self.assertEqual(parse_args([*route, *SYSTEM_ARG, *SERVO_ARG]).servo, [9, 1350, 1650])
+        for argv in (
+            [*TCP_ARGS, *SERVO_ARG], [*SYSTEM_ARG, *SERVO_ARG],
+            [*TCP_ARGS, "--system-id", "250", *SERVO_ARG],
+            [*TCP_ARGS, *SYSTEM_ARG, "--servo", "0", "1350", "1650"],
+            [*TCP_ARGS, *SYSTEM_ARG, "--servo", "9", "999", "1650"],
+            [*TCP_ARGS, *SYSTEM_ARG, "--servo", "9", "1350", "2001"],
+            [*TCP_ARGS, *SYSTEM_ARG, "--servo", "9", "1350", "1350"],
+        ):
+            with self.subTest(argv=argv), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                parse_args(argv)
+
+    def test_servo_pwm_range_is_configurable_and_inclusive(self):
+        self.assertEqual(parse_args([]).servo_pwm_range, (1000, 2000))
+        for route in (TCP_ARGS, SOURCE_ARG):
+            args = parse_args([*route, *SYSTEM_ARG, *WIDE_RANGE, *WIDE_SERVO])
+            self.assertEqual(args.servo_pwm_range, [500, 2500])
+            self.assertEqual(args.servo, [9, 500, 2500])
+        for argv in (
+            [*TCP_ARGS, *SYSTEM_ARG, *WIDE_SERVO],
+            [*TCP_ARGS, *SYSTEM_ARG, *NARROW_RANGE, *SERVO_ARG],
+            [PWM_RANGE_ARG, "0", "2000"], [PWM_RANGE_ARG, "2000", "1000"],
+            [PWM_RANGE_ARG, "1000", "1000"], [PWM_RANGE_ARG, "1000", "65536"],
+        ):
+            with self.subTest(argv=argv), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                parse_args(argv)
+
+    def test_cli_wires_service_and_transport_to_same_servo(self):
+        # Подменяем внешние модули: проверка точки входа не требует установленного pymavlink.
+        for route, receiver in ((TCP_ARGS, TCP_RECEIVE), (SOURCE_ARG, UDP_RECEIVE)):
+            args = parse_args([*route, *SYSTEM_ARG, *SERVO_ARG])
+            v20 = ModuleType(V20_MODULE)
+            v20.ardupilotmega = Mock()
+            servo = ModuleType(SERVO_MODULE)
+            servo.ServoControl = Mock()
+            servo.create_servo_service = Mock()
+            foxglove = Mock()
+            modules = {MAVLINK_MODULE: ModuleType(MAVLINK_MODULE), DIALECTS_MODULE: ModuleType(DIALECTS_MODULE),
+                       V20_MODULE: v20, SERVO_MODULE: servo, FOXGLOVE_MODULE: foxglove}
+            with (
+                self.subTest(route=route), patch.dict(sys.modules, modules),
+                patch.object(cli, CLI_PARSE_ARGS, return_value=args), patch.object(cli.socket, SOCKET_FACTORY),
+                patch.object(cli, receiver) as receive,
+            ):
+                cli.main()
+                control = servo.ServoControl.return_value
+                servo.create_servo_service.assert_called_once_with(control)
+                self.assertIs(receive.call_args.kwargs[SERVO_KWARG], control)
+                control.disconnect.assert_called_once()
 
     def test_units_source_and_schema(self):
         topic, schema, payload = encode_message(message(ATTITUDE, ATTITUDE_INPUT))
