@@ -26,6 +26,8 @@ from bridge import (
     DEFAULT_PORT,
     JSON_ENCODING,
     MAIN_MODULE,
+    P008_TELEMETRY_ENV,
+    P008_TELEMETRY_ENABLED,
     PORT_ENV,
     POSE_TOPIC,
     SERVER_HOST,
@@ -108,6 +110,7 @@ if __name__ == MAIN_MODULE:
     server = None
     telemetry_server = None
     environment_telemetry = None
+    p008_telemetry = None
 
     try:
         engine_telemetry = EngineTelemetry(controller)
@@ -117,6 +120,9 @@ if __name__ == MAIN_MODULE:
 
         state_channel = foxglove.Channel(SIM_STATE_TOPIC, schema=STATE_SCHEMA)
         environment_telemetry = EnvironmentTelemetry(environment_controller)
+        if os.environ.get(P008_TELEMETRY_ENV) == P008_TELEMETRY_ENABLED:
+            from tests.p008_live import P008Telemetry
+            p008_telemetry = P008Telemetry()
         for message_type, topic, callback in (
                 (Pose_V, POSE_TOPIC, partial(on_pose, metrics=metrics, metrics_channel=metrics_channel)),
                 (BatteryState, BATTERY_TOPIC, on_battery),
@@ -156,6 +162,8 @@ if __name__ == MAIN_MODULE:
 
             environment_controller.tick()
             environment_telemetry.publish()
+            if p008_telemetry is not None:
+                p008_telemetry.publish(snapshot)
 
             elapsed = time.monotonic() - started
             time.sleep(max(0, STATE_PUBLISH_INTERVAL_S - elapsed))
@@ -167,8 +175,12 @@ if __name__ == MAIN_MODULE:
         try:
             try:
                 try:
-                    if telemetry_server is not None:
-                        telemetry_server.stop()
+                    try:
+                        if p008_telemetry is not None:
+                            p008_telemetry.close()
+                    finally:
+                        if telemetry_server is not None:
+                            telemetry_server.stop()
                 finally:
                     if server is not None:
                         server.stop()

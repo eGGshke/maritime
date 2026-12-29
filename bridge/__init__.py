@@ -4,6 +4,9 @@ SERVER_HOST = "127.0.0.1"
 PORT_ENV = "WAMV_PORT"
 DEFAULT_PORT = 8766
 
+P008_TELEMETRY_ENV = "WAMV_P008_TELEMETRY"
+P008_TELEMETRY_ENABLED = "1"
+
 POSE_TOPIC = "/world/sydney_regatta/dynamic_pose/info"
 BATTERY_TOPIC = "/model/wamv/battery/main/state"
 WORLD_STATS_TOPIC = "/world/sydney_regatta/stats"

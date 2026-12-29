@@ -347,6 +347,28 @@
             },
             "direction": "column"
           }
+        },
+        {
+          "title": "P008 — модули",
+          "layout": {
+            "first": {
+              "first": "Plot!p008turns",
+              "second": "RawMessages!p008encoder",
+              "direction": "column"
+            },
+            "second": {
+              "first": "RawMessages!p008modules",
+              "second": {
+                "first": "Plot!p008targets",
+                "second": "RawMessages!p008radar",
+                "direction": "column"
+              },
+              "direction": "row",
+              "splitPercentage": 43
+            },
+            "direction": "row",
+            "splitPercentage": 38
+          }
         }
       ]
     },
@@ -522,6 +544,43 @@
       "topicPath": "/sim/environment/wave_ack",
       "defaultExpanded": false,
       "foxglovePanelTitle": "Подтверждения поля волн"
+    },
+    "Plot!p008turns": {
+      "foxglovePanelTitle": "Рулевой вал — тестовые обороты",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/p008/rudder/encoder.shaft_turns",
+          "enabled": true,
+          "id": "ed250247-1f12-4221-8440-fd7b4278df65"
+        }
+      ]
+    },
+    "RawMessages!p008encoder": {
+      "topicPath": "/p008/rudder/encoder",
+      "defaultExpanded": true,
+      "foxglovePanelTitle": "Энкодер рулевого вала — тестовые данные"
+    },
+    "RawMessages!p008modules": {
+      "topicPath": "/p008/modules/state",
+      "defaultExpanded": true,
+      "foxglovePanelTitle": "Крепления в сцене Gazebo / PnP"
+    },
+    "Plot!p008targets": {
+      "foxglovePanelTitle": "РЛС — число синтетических отметок",
+      "paths": [
+        {
+          "timestampMethod": "receiveTime",
+          "value": "/p008/radar/scan.target_count",
+          "enabled": true,
+          "id": "09b6c4ac-cc9e-4e31-b68d-5d4eb60f1d22"
+        }
+      ]
+    },
+    "RawMessages!p008radar": {
+      "topicPath": "/p008/radar/scan",
+      "defaultExpanded": true,
+      "foxglovePanelTitle": "РЛС — синтетический обзор"
     }
   },
   "globalVariables": {},

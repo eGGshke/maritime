@@ -7,7 +7,7 @@ from collections import Counter
 
 LAYOUT_FILE = Path(__file__).resolve().parents[1] / 'foxglove' / 'WAM-V.json'
 TAB_TITLES = ('Симуляция', 'Двигатели', 'Движение', 'Батарея', 'Ветер, м/с ENU',
-              'Течение, м/с ENU', 'Волны, м / с / °', 'Освещение, доля RGB', 'Дрейф и качка')
+              'Течение, м/с ENU', 'Волны, м / с / °', 'Освещение, доля RGB', 'Дрейф и качка', 'P008 — модули')
 ENV_SERVICE = '/sim/environment/control'
 ENGINE_SERVICE = '/wamv/engine/control'
 ENV_TARGETS = ('wind', 'current', 'waves', 'light')
@@ -18,6 +18,7 @@ PRESET_FIELDS = {'wind': {'east_mps', 'north_mps'}, 'current': {'east_mps', 'nor
                  'waves': {'height_m', 'period_s', 'direction_deg'}, 'light': {'diffuse_scale'}}
 WAVE_ACK = '/sim/environment/wave_ack'
 SIM_STATE = '/sim/state'
+P008_TOPICS = ('/p008/rudder/encoder', '/p008/modules/state', '/p008/radar/scan')
 
 
 class FoxgloveLayoutTest(unittest.TestCase):
@@ -49,6 +50,8 @@ class FoxgloveLayoutTest(unittest.TestCase):
         topics = Counter(config.get('topicPath') for config in self.configs.values())
         self.assertEqual(topics[SIM_STATE], 1)
         self.assertEqual(topics[WAVE_ACK], 1)
+        for topic in P008_TOPICS:
+            self.assertEqual(topics[topic], 1)
 
     def test_all_service_presets_preserved(self):
         env, engine = [], []
