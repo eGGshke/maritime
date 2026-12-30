@@ -113,7 +113,8 @@ class PTZController:
             ready = self._fresh()
             busy = self.active is not None or self.pending is not None
             status = MSG_AUTH if self.gate.blocked.is_set() else self.status
-            stop_available = not self.gate.blocked.is_set() and (ready or busy or self.velocity_fault)
+            stop_available = (not self.closed.is_set() and not self.gate.blocked.is_set()
+                              and (ready or busy or self.velocity_fault))
             return Snapshot(ready, busy, stop_available,
                             self.position if ready else None, status, self.capabilities.ranges if ready else None)
 

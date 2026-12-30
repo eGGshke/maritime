@@ -26,7 +26,7 @@ class VelocityLoop:
             if not speed:
                 continue
             progress = (position.values()[axis] - self.reference[axis]) * copysign(1, speed)
-            if progress < -TOLERANCE[axis] or now - self.progress_at[axis] >= self.progress_timeout and progress <= 0:
+            if progress < -TOLERANCE[axis] or (now - self.progress_at[axis] >= self.progress_timeout and progress <= 0):
                 return False
             if progress > 0:
                 self.reference[axis] = position.values()[axis]
@@ -37,8 +37,7 @@ class VelocityLoop:
         config = self.config
         dt = 1 / config.hz if self.last_at is None else min(1 / config.hz, max(0, now - self.last_at))
         speeds = []
-        for axis, (actual, wanted, limits, previous, maximum) in enumerate(
-                zip(position.values()[:2], target, ranges, self.speed, config.max_speed)):
+        for actual, wanted, limits, previous, maximum in zip(position.values(), target, ranges, self.speed, config.max_speed):
             goal = min(limits[1], max(limits[0], wanted))
             error = (goal - actual) / NATIVE_SCALE
             if abs(error) <= config.tolerance_deg:

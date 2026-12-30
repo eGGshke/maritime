@@ -76,7 +76,8 @@ class Controller:
                 self._switch(HOLD, MSG_WAIT_HEAD if head is None else state.get(STATUS, MSG_WAIT_CAMERA))
                 return False
             self.motion_mode = state.get(MOTION_MODE, ABSOLUTE_MODE)
-            self.control_hz = min(self.config.max_hz, float(state.get(CONTROL_HZ, self.config.max_hz)))
+            if self.motion_mode == CONTINUOUS_MODE:
+                self.control_hz = min(self.config.max_hz, float(state[CONTROL_HZ]))
             if self.motion_mode == CONTINUOUS_MODE and (
                     not 0 < self.control_hz or 1 / self.control_hz >= min(self.config.timeout, state[PULSE_MS] / MS_PER_S)):
                 self._switch(HOLD, MSG_CONTROL_RATE)

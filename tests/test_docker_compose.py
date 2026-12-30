@@ -39,7 +39,13 @@ MOTION_DEFAULTS = {
 }
 MOTION_OVERRIDES = dict(zip(MOTION_DEFAULTS, ("4", "3", "0.4", "12", "8", "0.8", "0.2", "0.08", "3", "3")))
 SMOOTHING_OVERRIDES = {"HEAD_TRACKING_MIN_DELTA_DEG": "0.5", "HEAD_TRACKING_DEAD_ZONE_BLEND_DEG": "3",
-                       "HEAD_TRACKING_SMOOTHING_S": "0.15"}
+                       "HEAD_TRACKING_SMOOTHING_S": "0.15", "HEAD_TRACKING_PITCH_AXIS": "roll",
+                       "HEAD_TRACKING_PITCH_DEAD_ZONE_DEG": "0.5"}
+VELOCITY_OVERRIDES = {"CAM_PTZ_MODE": "continuous", "CAM_PTZ_MOMENTARY_VERIFIED": "1",
+                      "CAM_PTZ_PAN_MAX_SPEED": "40", "CAM_PTZ_TILT_MAX_SPEED": "30", "CAM_PTZ_MIN_SPEED": "6",
+                      "CAM_PTZ_ACCELERATION": "120", "CAM_PTZ_DECELERATION": "180", "CAM_PTZ_POSITION_KP": "5",
+                      "CAM_PTZ_CONTROL_HZ": "4", "CAM_PTZ_PULSE_MS": "480", "CAM_PTZ_POSITION_TOLERANCE_DEG": "0.4",
+                      "CAM_PTZ_PAN_DIRECTION": "-1", "CAM_PTZ_TILT_DIRECTION": "-1"}
 SERVICES = "services"
 ENVIRONMENT = "environment"
 COMMAND = "command"
@@ -174,8 +180,12 @@ class DockerComposeTest(unittest.TestCase):
         tracking = services[HEAD_TRACKING][ENVIRONMENT]
         self.assertEqual(tracking["HEAD_TRACKING_MIN_DELTA_DEG"], "0.2")
         self.assertEqual(tracking["HEAD_TRACKING_DEAD_ZONE_BLEND_DEG"], "2")
-        services = self.config(profile=HEAD_TRACKING, overrides={**MOTION_OVERRIDES, **SMOOTHING_OVERRIDES})[SERVICES]
-        for name, settings in ((CAMERA, MOTION_OVERRIDES), (HEAD_TRACKING, SMOOTHING_OVERRIDES)):
+        self.assertEqual(tracking["HEAD_TRACKING_PITCH_AXIS"], "pitch")
+        self.assertEqual(services[CAMERA][ENVIRONMENT]["CAM_PTZ_MODE"], "absolute")
+        self.assertEqual(services[CAMERA][ENVIRONMENT]["CAM_PTZ_MOMENTARY_VERIFIED"], "0")
+        camera_settings = {**MOTION_OVERRIDES, **VELOCITY_OVERRIDES}
+        services = self.config(profile=HEAD_TRACKING, overrides={**camera_settings, **SMOOTHING_OVERRIDES})[SERVICES]
+        for name, settings in ((CAMERA, camera_settings), (HEAD_TRACKING, SMOOTHING_OVERRIDES)):
             self.assertEqual({key: services[name][ENVIRONMENT][key] for key in settings}, settings)
             for other, service in services.items():
                 if other != name:

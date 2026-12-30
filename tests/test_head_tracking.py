@@ -90,7 +90,8 @@ class ReceiverTest(TestCase):
         for env in ({"HEAD_TRACKING_SOURCE_IP": "0.0.0.0"}, {"HEAD_TRACKING_MAX_HZ": "6"},
                     {"HEAD_TRACKING_TIMEOUT_MS": "501"}, {"HEAD_TRACKING_YAW_GAIN": "nan"},
                     {"HEAD_TRACKING_MIN_DELTA_DEG": "0.1"}, {"HEAD_TRACKING_MIN_DELTA_DEG": "nan"},
-                    {"HEAD_TRACKING_DEAD_ZONE_BLEND_DEG": "-1"}, {"HEAD_TRACKING_DEAD_ZONE_BLEND_DEG": "inf"}):
+                    {"HEAD_TRACKING_DEAD_ZONE_BLEND_DEG": "-1"}, {"HEAD_TRACKING_DEAD_ZONE_BLEND_DEG": "inf"},
+                    {"HEAD_TRACKING_PITCH_AXIS": "yaw"}, {"HEAD_TRACKING_PITCH_DEAD_ZONE_DEG": "-1"}):
             with self.assertRaises(ValueError):
                 Config.from_env(env)
         self.assertEqual(Config.from_env({"HEAD_TRACKING_YAW_GAIN": "-2"}).yaw_gain, -2)
@@ -134,6 +135,18 @@ class FilterTest(TestCase):
         calibration = Calibration(config, self.head(), POSITION, RANGES, self.clock)
         self.assertEqual(calibration.target(self.head(3, -3)), (1560, 420))
 
+    def test_tilt_from_selected_axis_in_both_directions(self):
+        config = Config.from_env({"HEAD_TRACKING_SMOOTHING_S": "0", "HEAD_TRACKING_PITCH_AXIS": "roll",
+                                  "HEAD_TRACKING_PITCH_DEAD_ZONE_DEG": "0.5", "HEAD_TRACKING_PITCH_GAIN": "-2"})
+        calibration = Calibration(config, self.head(), POSITION, RANGES, self.clock)
+        self.assertEqual(calibration.target(self.head(0, 30, 0)), (1500, 450))
+        self.assertEqual(calibration.target(self.head(0, 0, 10)), (1500, 250))
+        self.assertEqual(calibration.target(self.head(0, 0, -10)), (1500, 650))
+        config = replace(CONFIG, pitch_dead_zone=0)
+        calibration = Calibration(config, self.head(), POSITION, RANGES, self.clock)
+        self.assertEqual(calibration.target(self.head(0, 1)), (1500, 460))
+        self.assertEqual(calibration.target(self.head(0, -1)), (1500, 440))
+
 
 class FakeCamera:
     def __init__(self):
@@ -146,12 +159,14 @@ class FakeCamera:
         self.delay = Event()
         self.delay.set()
         self.retcode = "confirmed"
+        self.motion_mode = "absolute"
 
     def arm(self):
         self.generation += 1
         self.lease = str(self.generation) if self.available else None
         return {"lease": self.lease, "available": self.available, "busy": False,
-                "position": self.position, "ranges": RANGES}
+                "position": self.position, "ranges": RANGES, "motion_mode": self.motion_mode,
+                "control_hz": 5, "pulse_ms": 450}
 
     def state(self, lease):
         return {"active": lease == self.lease, "available": self.available, "busy": False,
@@ -274,6 +289,32 @@ class HeadControllerTest(TestCase):
         self.control.tick()
         self.assertEqual(len(self.camera.commands), 1)
         self.assertEqual(self.control.mode, HOLD)
+
+    def test_continuous_keeps_updating_target_even_at_neutral(self):
+        self.camera.motion_mode, self.camera.retcode = "continuous", "accepted"
+        self.head()
+        self.assertTrue(self.control.command("enable")["ok"])
+        self.send(0, 10)
+        self.assertEqual(self.control.mode, HEAD_TRACKING)
+        self.assertEqual(self.camera.position, (1500, 550, 20))
+        self.clock.advance(0.21)
+        self.send(0, 0)
+        self.assertEqual(self.camera.position, POSITION)
+        self.clock.advance(0.21)
+        self.send(0, 0)
+        self.assertEqual(len(self.camera.commands), 3)
+        status = self.control.status()
+        self.assertEqual((status["motion_mode"], status["pitch_axis"], status["neutral_position"], status["ranges"]),
+                         ("continuous", "pitch", POSITION, RANGES))
+
+    def test_continuous_rejects_rate_slower_than_pulse(self):
+        self.camera.motion_mode = "continuous"
+        self.control.config = replace(CONFIG, max_hz=2)
+        self.head()
+        self.assertFalse(self.control.command("enable")["ok"])
+        self.assertEqual(self.control.mode, HOLD)
+        self.assertIsNone(self.camera.lease)
+        self.assertEqual(self.camera.commands, [])
 
     def test_manual_stop_failure_and_no_automatic_resume(self):
         for reason, expected in (("manual", MANUAL), ("stop", HOLD), ("failed", HOLD)):
