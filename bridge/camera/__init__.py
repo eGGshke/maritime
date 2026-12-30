@@ -182,6 +182,10 @@ MSG_MOMENTARY_UNVERIFIED = "Непрерывное слежение отключ
 MSG_MOMENTARY_UNSUPPORTED = "Непрерывное слежение недоступно: momentary или стоп не поддерживаются"
 MSG_VELOCITY_FAULT = "Остановка не подтверждена; требуется команда «Стоп» и проверка камеры"
 MSG_VELOCITY_PROGRESS = "Движение оси не подтверждено или направление не совпадает"
+MSG_VELOCITY_DIRECTION = ("Поворот: движение против команды ISAPI; проверьте CAM_PTZ_PAN_DIRECTION",
+                          "Наклон: движение против команды ISAPI; проверьте CAM_PTZ_TILT_DIRECTION")
+MSG_VELOCITY_STALLED = ("Поворот: камера не подтверждает движение", "Наклон: камера не подтверждает движение")
+MSG_VELOCITY_ZOOM = "Зум изменился без команды"
 MSG_VELOCITY_CONFIG = "PTZ отключён: период команд должен быть меньше срока действия momentary, минимальная скорость не выше максимальной"
 LOG_VIDEO_OFFLINE = "RTSP/JPEG недоступен; повтор подключения"
 LOG_CAMERA_CONFIG = "Камера отключена: отсутствуют или некорректны параметры CAM_IP/CAM_USER/CAM_PASSWORD"

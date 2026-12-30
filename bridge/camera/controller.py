@@ -15,7 +15,7 @@ from . import (
 from .config import MotionConfig
 from .isapi import CameraError, Position, RejectedError
 from .velocity import VelocityLoop
-from tools.head_tracking import FAILED, MANUAL_OVERRIDE, STOPPED, STALE, MSG_DRIFT
+from tools.head_tracking import FAILED, MANUAL_OVERRIDE, STOPPED, STALE, MSG_DRIFT, MSG_TIMEOUT, TIMEOUT_MS
 
 
 @dataclass(frozen=True)
@@ -37,6 +37,7 @@ class Snapshot:
     position: Position | None
     status: str
     ranges: tuple | None = None
+    tracking_error: str | None = None
 
 
 @dataclass
@@ -94,6 +95,8 @@ class PTZController:
         self.pending = self.active = None
         self.lease = self.anchor = None
         self.tracking_reason = FAILED
+        self.tracking_error = None
+        self.tracking_deadline = None
         self.velocity = VelocityLoop(motion.velocity, motion.confirm_timeout_s)
         self.velocity_deadline = None
         self.velocity_fault = False
@@ -116,22 +119,36 @@ class PTZController:
             stop_available = (not self.closed.is_set() and not self.gate.blocked.is_set()
                               and (ready or busy or self.velocity_fault))
             return Snapshot(ready, busy, stop_available,
-                            self.position if ready else None, status, self.capabilities.ranges if ready else None)
+                            self.position if ready else None, status, self.capabilities.ranges if ready else None,
+                            self.tracking_error)
 
     def manual(self, action):
         if action not in ACTIONS:
             return Result(REJECTED, MSG_INVALID)
         return self._submit(Operation(action))
 
-    def _disarm(self, reason):
+    def _disarm(self, reason, detail=None):
         self.lease = self.anchor = None
         self.tracking_reason = reason
+        self.tracking_error = detail
+        self.tracking_deadline = None
         if self.active is not None and self.active.action == TRACK:
             self.active.cancelled.set()
         if self.pending is not None and self.pending.action == TRACK:
             self.pending.finish(Result(CANCELLED, MSG_CANCELLED))
             self.pending = None
         self.condition.notify_all()
+
+    def _expire_tracking(self, now):
+        if self.tracking_deadline is not None and now >= self.tracking_deadline:
+            self._disarm(FAILED, MSG_TIMEOUT)
+
+    def _renew_tracking(self, deadline, now):
+        # Продление аренды не продлевает отправленный импульс и не меняет цель.
+        if self.motion.velocity.mode == CONTINUOUS and type(deadline) in (float, int) and isfinite(deadline) and deadline > now:
+            capped = min(deadline, now + TIMEOUT_MS / MS_PER_S)
+            self.tracking_deadline = max(self.tracking_deadline or capped, capped)
+            self.condition.notify_all()
 
     def _tracking_blocker(self):
         if self.motion.velocity.mode == CONTINUOUS:
@@ -151,14 +168,22 @@ class PTZController:
                 return None, Snapshot(False, state.busy, state.stop_available, state.position, blocker, state.ranges)
             self.lease, self.anchor = token_hex(16), state.position
             self.tracking_reason = None
+            self.tracking_error = None
+            if self.motion.velocity.mode == CONTINUOUS:
+                self.tracking_deadline = monotonic() + TIMEOUT_MS / MS_PER_S
             return self.lease, state
 
-    def tracking_state(self, lease):
+    def tracking_state(self, lease, deadline=None):
         with self.condition:
+            now = monotonic()
+            self._expire_tracking(now)
             state = self.snapshot()
             if self.lease is not None and not state.available:
-                self._disarm(FAILED)
-            return state, lease is not None and lease == self.lease, self.tracking_reason
+                self._disarm(FAILED, state.status)
+            active = lease is not None and lease == self.lease
+            if active:
+                self._renew_tracking(deadline, now)
+            return self.snapshot(), active, self.tracking_reason
 
     def disarm_tracking(self, lease):
         with self.condition:
@@ -173,11 +198,13 @@ class PTZController:
 
     def _submit(self, operation):
         with self.condition:
+            now = monotonic()
+            self._expire_tracking(now)
             if operation.action != TRACK:
                 self._disarm(STOPPED if operation.action == STOP else MANUAL_OVERRIDE)
             elif self.lease is None or operation.lease != self.lease:
                 return Result(CANCELLED, MSG_CANCELLED)
-            elif monotonic() >= operation.deadline:
+            elif now >= operation.deadline:
                 return Result(STALE, MSG_CANCELLED)
             if self.closed.is_set() or self.gate.blocked.is_set():
                 return Result(UNAVAILABLE, MSG_AUTH if self.gate.blocked.is_set() else MSG_OFFLINE)
@@ -196,6 +223,8 @@ class PTZController:
                     self.pending = None
             elif any(existing):
                 return Result(BUSY, MSG_BUSY)
+            if operation.action == TRACK:
+                self._renew_tracking(operation.deadline, now)
             self.pending = operation
             self.condition.notify()
         if not operation.done.wait(REQUEST_WAIT_S):
@@ -223,7 +252,7 @@ class PTZController:
             elif self.velocity_deadline is not None:
                 self.status = MSG_VELOCITY_ACCEPTED
             elif self.anchor is not None and not matches(current, self.anchor):
-                self._disarm(FAILED)
+                self._disarm(FAILED, MSG_DRIFT)
                 self.status = MSG_DRIFT
             else:
                 self.status = MSG_READY
@@ -234,9 +263,10 @@ class PTZController:
 
     def _failed(self):
         with self.condition:
-            self._disarm(FAILED)
             self.capabilities = self.position = self.observed_at = None
             self.status = MSG_AUTH if self.gate.blocked.is_set() else MSG_OFFLINE
+            if self.lease is not None:
+                self._disarm(FAILED, self.status)
 
     def _cancelled(self, operation):
         return self.closed.is_set() or operation.cancelled.is_set() or self.gate.blocked.is_set()
@@ -291,7 +321,7 @@ class PTZController:
             self.velocity_deadline = None
             self.velocity_fault = not result.success
             if self.velocity_fault:
-                self._disarm(FAILED)
+                self._disarm(FAILED, MSG_VELOCITY_FAULT)
                 return Result(UNKNOWN, MSG_VELOCITY_FAULT)
             if self.lease is not None:
                 self.anchor = result.position
@@ -309,15 +339,18 @@ class PTZController:
             current = self._observe()
             now = monotonic()
             with self.condition:
+                self._expire_tracking(now)
                 if self._cancelled(operation) or operation.lease != self.lease:
                     return Result(CANCELLED, MSG_CANCELLED)
-                if self.velocity_deadline is not None and now >= self.velocity_deadline:
-                    self._disarm(FAILED)
-                    return Result(CANCELLED, MSG_CANCELLED)
+                if now >= operation.deadline:
+                    return Result(STALE, MSG_CANCELLED)
                 if self.velocity_deadline is None and (self.anchor is None or not matches(current, self.anchor)):
                     return Result(UNKNOWN, MSG_DRIFT)
-                if self._tracking_blocker() or not self.velocity.observe(current, now):
-                    return Result(UNKNOWN, MSG_VELOCITY_PROGRESS)
+                blocker = self._tracking_blocker()
+                if blocker:
+                    return Result(UNKNOWN, blocker)
+                if not self.velocity.observe(current, now):
+                    return Result(UNKNOWN, self.velocity.error or MSG_VELOCITY_PROGRESS)
                 speed = self.velocity.plan(current, operation.target, self.capabilities.ranges, now)
                 duration = int(min(config.pulse_ms, max(0, (operation.deadline - now) * MS_PER_S)))
                 if duration <= 0:
@@ -364,7 +397,7 @@ class PTZController:
                     if self._cancelled(operation) or operation.lease != self.lease:
                         return Result(CANCELLED, MSG_CANCELLED)
                     if self.anchor is None or not matches(current, self.anchor):
-                        self._disarm(FAILED)
+                        self._disarm(FAILED, MSG_DRIFT)
                         return Result(UNKNOWN, MSG_DRIFT)
                     if monotonic() >= operation.deadline:
                         return Result(STALE, MSG_CANCELLED)
@@ -397,11 +430,10 @@ class PTZController:
                     if self.closed.is_set():
                         break
                     now = monotonic()
-                    if self.velocity_deadline is not None and now >= self.velocity_deadline and self.lease is not None:
-                        self._disarm(FAILED)
+                    self._expire_tracking(now)
                     halt = (self.velocity_deadline is not None and self.lease is None
                             and (self.pending is None or self.pending.action != STOP))
-                    refresh_at = min(next_refresh, self.velocity_deadline) if self.velocity_deadline is not None else next_refresh
+                    refresh_at = min(next_refresh, self.tracking_deadline) if self.tracking_deadline is not None else next_refresh
                     remaining = refresh_at - now
                     if not halt and self.pending is None and remaining > 0:
                         self.condition.wait(remaining)
@@ -423,7 +455,7 @@ class PTZController:
                                 if self.velocity_deadline is None:
                                     self.anchor = result.position
                             elif result.code != STALE:
-                                self._disarm(FAILED)
+                                self._disarm(FAILED, result.message)
                         self.active = None
                         operation.finish(result)
                     next_refresh = monotonic() + self.motion.idle_poll_s

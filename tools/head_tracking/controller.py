@@ -10,7 +10,7 @@ from . import (
     MSG_LOST, MSG_MANUAL, MSG_OVERRIDE, MSG_TIMEOUT, MSG_TRACK, MSG_UNCONFIRMED, MSG_WAIT_CAMERA, MSG_WAIT_HEAD,
     POSITION, RANGES, REASON, RECENTER, RELEASE, STALE, STATE_INTERVAL_S, STATUS, TARGET, TRACK,
     MODE, MS_PER_S, OK, ORIENTATION, REJECTED, MOTION_MODE, ABSOLUTE_MODE, CONTINUOUS_MODE, CONTROL_HZ, PULSE_MS,
-    PITCH_AXIS, NEUTRAL_ORIENTATION, NEUTRAL_POSITION, MSG_CONTROL_RATE,
+    PITCH_AXIS, NEUTRAL_ORIENTATION, NEUTRAL_POSITION, MSG_CONTROL_RATE, TRACKING_ERROR, LAST_POSITION, LAST_TARGET,
 )
 from .filter import Calibration
 from .ipc import IPCError, request
@@ -23,8 +23,11 @@ class Camera:
     def arm(self):
         return request(self.path, {ACTION: ARM})
 
-    def state(self, lease):
-        return request(self.path, {ACTION: STATUS, LEASE: lease})
+    def state(self, lease, deadline=None):
+        data = {ACTION: STATUS, LEASE: lease}
+        if deadline is not None:
+            data[DEADLINE] = deadline
+        return request(self.path, data)
 
     def release(self, lease):
         request(self.path, {ACTION: RELEASE, LEASE: lease})
@@ -40,6 +43,7 @@ class Controller:
         self.lock = RLock()
         self.mode, self.reason = MANUAL, MSG_MANUAL
         self.lease = self.calibration = self.position = self.target = None
+        self.last_position = self.last_target = None
         self.flight = None
         self.last_sent = self.last_state = -inf
         self.motion_mode, self.control_hz = ABSOLUTE_MODE, config.max_hz
@@ -47,8 +51,11 @@ class Controller:
     def _switch(self, mode, reason):
         lease = self.lease
         self.mode, self.reason = mode, reason
+        if self.position is not None:
+            self.last_position = self.position
+        if self.target is not None:
+            self.last_target = self.target
         self.lease = self.calibration = self.position = self.target = None
-        self.motion_mode, self.control_hz = ABSOLUTE_MODE, self.config.max_hz
         if lease is not None:
             try:
                 self.camera.release(lease)
@@ -76,6 +83,7 @@ class Controller:
                 self._switch(HOLD, MSG_WAIT_HEAD if head is None else state.get(STATUS, MSG_WAIT_CAMERA))
                 return False
             self.motion_mode = state.get(MOTION_MODE, ABSOLUTE_MODE)
+            self.control_hz = self.config.max_hz
             if self.motion_mode == CONTINUOUS_MODE:
                 self.control_hz = min(self.config.max_hz, float(state[CONTROL_HZ]))
             if self.motion_mode == CONTINUOUS_MODE and (
@@ -122,6 +130,7 @@ class Controller:
             return {MODE: self.mode, REASON: self.reason, ORIENTATION: asdict(packet) if packet else None,
                     AGE_MS: round(MS_PER_S * (self.clock() - packet.received_at)) if packet else None,
                     ACCEPTED: accepted, REJECTED: rejected, POSITION: self.position, TARGET: self.target,
+                    LAST_POSITION: self.last_position, LAST_TARGET: self.last_target,
                     BUSY: self.flight is not None and not self.flight.done(), PITCH_AXIS: self.config.pitch_axis,
                     MOTION_MODE: self.motion_mode, CONTROL_HZ: self.control_hz,
                     NEUTRAL_ORIENTATION: asdict(self.calibration.head) if self.calibration else None,
@@ -130,10 +139,19 @@ class Controller:
 
     def _check_camera(self):
         try:
-            state = self.camera.state(self.lease)
+            if self.motion_mode == CONTINUOUS_MODE:
+                head = self._head()
+                if head is None:
+                    self._switch(HOLD, MSG_TIMEOUT)
+                    return False
+                state = self.camera.state(self.lease, head.received_at + self.config.timeout)
+            else:
+                state = self.camera.state(self.lease)
             if not state.get(ACTIVE) or not state.get(AVAILABLE):
+                if state.get(POSITION) is not None:
+                    self.position = tuple(state[POSITION])
                 manual = state.get(REASON) == MANUAL_OVERRIDE
-                self._switch(MANUAL if manual else HOLD, MSG_OVERRIDE if manual else MSG_LOST)
+                self._switch(MANUAL if manual else HOLD, MSG_OVERRIDE if manual else state.get(TRACKING_ERROR) or MSG_LOST)
                 return False
             self.position = tuple(state[POSITION])
             return not state.get(BUSY)

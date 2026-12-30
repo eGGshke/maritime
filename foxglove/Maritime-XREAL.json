@@ -1,0 +1,184 @@
+{
+  "configById": {
+    "Image!xrealCamera": {
+      "imageMode": {
+        "imageTopic": "/bekt/camera/image_raw/compressed",
+        "rectifyImage": false,
+        "publish": {
+          "clickEnabled": false,
+          "hoverEnabled": false
+        }
+      },
+      "synchronize": false,
+      "foxglovePanelTitle": "Видео камеры"
+    },
+    "Tab!xrealTelemetry": {
+      "activeTabIdx": 0,
+      "tabs": [
+        {
+          "title": "Движение",
+          "layout": {
+            "direction": "column",
+            "first": "RawMessages!xrealSpeed",
+            "second": {
+              "direction": "column",
+              "first": "RawMessages!xrealHeading",
+              "second": "RawMessages!xrealBattery",
+              "splitPercentage": 50
+            },
+            "splitPercentage": 33.33
+          }
+        },
+        {
+          "title": "Навигация",
+          "layout": {
+            "direction": "column",
+            "first": "map!xrealPosition",
+            "second": {
+              "direction": "column",
+              "first": "RawMessages!xrealLatitude",
+              "second": "RawMessages!xrealLongitude",
+              "splitPercentage": 50
+            },
+            "splitPercentage": 65
+          }
+        },
+        {
+          "title": "Осмотр",
+          "layout": {
+            "direction": "column",
+            "first": "Indicator!xrealPtzValidity",
+            "second": {
+              "direction": "column",
+              "first": "RawMessages!xrealAzimuth",
+              "second": {
+                "direction": "column",
+                "first": "RawMessages!xrealElevation",
+                "second": "RawMessages!xrealZoom",
+                "splitPercentage": 50
+              },
+              "splitPercentage": 33.33
+            },
+            "splitPercentage": 22
+          }
+        }
+      ]
+    },
+    "RawMessages!xrealSpeed": {
+      "topicPath": "/mavlink/VFR_HUD.groundspeed.mul(10).round().div(10)",
+      "defaultExpanded": false,
+      "fontSize": 48,
+      "foxglovePanelTitle": "Скорость относительно земли, м/с"
+    },
+    "RawMessages!xrealHeading": {
+      "topicPath": "/mavlink/VFR_HUD.heading",
+      "defaultExpanded": false,
+      "fontSize": 48,
+      "foxglovePanelTitle": "Курс катера, °"
+    },
+    "RawMessages!xrealBattery": {
+      "topicPath": "/foxglove_script/xreal_battery.remaining_pct",
+      "defaultExpanded": false,
+      "fontSize": 48,
+      "foxglovePanelTitle": "Заряд АКБ, %"
+    },
+    "map!xrealPosition": {
+      "layer": "map",
+      "followTopic": "/mavros/global_position/global",
+      "followFrame": "",
+      "zoomLevel": 15,
+      "topicConfig": {
+        "/mavros/global_position/global": {
+          "historyMode": "none",
+          "pointSize": 10,
+          "showHeading": false,
+          "showVelocity": false
+        }
+      },
+      "foxglovePanelTitle": "Положение катера"
+    },
+    "RawMessages!xrealLatitude": {
+      "topicPath": "/mavlink/GLOBAL_POSITION_INT.latitude_deg.mul(10000000).round().div(10000000)",
+      "defaultExpanded": false,
+      "fontSize": 36,
+      "foxglovePanelTitle": "Широта, °"
+    },
+    "RawMessages!xrealLongitude": {
+      "topicPath": "/mavlink/GLOBAL_POSITION_INT.longitude_deg.mul(10000000).round().div(10000000)",
+      "defaultExpanded": false,
+      "fontSize": 36,
+      "foxglovePanelTitle": "Долгота, °"
+    },
+    "Indicator!xrealPtzValidity": {
+      "path": "/foxglove_script/xreal_camera_state.position_valid",
+      "style": "background",
+      "fontSize": 24,
+      "fallbackColor": "#757575",
+      "fallbackLabel": "Нет данных PTZ",
+      "rules": [
+        {
+          "operator": "=",
+          "rawValue": "true",
+          "color": "#2e7d32",
+          "label": "Положение достоверно"
+        },
+        {
+          "operator": "=",
+          "rawValue": "false",
+          "color": "#b71c1c",
+          "label": "Нет данных PTZ"
+        }
+      ],
+      "foxglovePanelTitle": "Достоверность PTZ"
+    },
+    "RawMessages!xrealAzimuth": {
+      "topicPath": "/foxglove_script/xreal_camera_state.azimuth_deg",
+      "defaultExpanded": false,
+      "fontSize": 48,
+      "foxglovePanelTitle": "Поворот · шкала камеры, °"
+    },
+    "RawMessages!xrealElevation": {
+      "topicPath": "/foxglove_script/xreal_camera_state.elevation_deg",
+      "defaultExpanded": false,
+      "fontSize": 48,
+      "foxglovePanelTitle": "Наклон, °"
+    },
+    "RawMessages!xrealZoom": {
+      "topicPath": "/foxglove_script/xreal_camera_state.zoom_factor",
+      "defaultExpanded": false,
+      "fontSize": 48,
+      "foxglovePanelTitle": "Оптический зум, ×"
+    },
+    "RawMessages!xrealFrameTime": {
+      "topicPath": "/bekt/camera/image_raw/compressed.header.stamp.sec",
+      "defaultExpanded": false,
+      "fontSize": 36,
+      "foxglovePanelTitle": "Последний кадр, с"
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {
+    "a3c21fff-aba4-42ed-9276-dcc64c7540b8": {
+      "name": "XREAL · Заряд АКБ",
+      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/mavlink/SYS_STATUS\"];\nexport const output = \"/foxglove_script/xreal_battery\";\n\nconst NO_DATA = \"—\";\nconst MIN_PCT = 0;\nconst MAX_PCT = 100;\n\ntype Battery = { battery_remaining_pct?: number };\ntype Output = { remaining_pct: string };\n\nexport default function script(event: Input<\"/mavlink/SYS_STATUS\">): Output {\n  const { battery_remaining_pct: pct } = event.message as unknown as Battery;\n  const valid = pct !== undefined && Number.isFinite(pct) && pct >= MIN_PCT && pct <= MAX_PCT;\n  return { remaining_pct: valid ? String(pct) : NO_DATA };\n}\n"
+    },
+    "c93824f2-4e84-45f1-a8fc-c5b77fed15c1": {
+      "name": "XREAL · Фактическое положение PTZ",
+      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/bekt/camera/state\"];\nexport const output = \"/foxglove_script/xreal_camera_state\";\n\nconst NATIVE_SCALE = 10;\nconst NO_DATA = \"—\";\nconst DECIMAL_POINT = \".\";\nconst DECIMAL_COMMA = \",\";\n\ntype CameraState = { position_valid: boolean; azimuth: number; elevation: number; absolute_zoom: number };\ntype Output = { position_valid: boolean; azimuth_deg: string; elevation_deg: string; zoom_factor: string };\n\nfunction display(value: number, valid: boolean): string {\n  return valid ? String(value / NATIVE_SCALE).replace(DECIMAL_POINT, DECIMAL_COMMA) : NO_DATA;\n}\n\nexport default function script(event: Input<\"/bekt/camera/state\">): Output {\n  const { position_valid, azimuth, elevation, absolute_zoom } = event.message as unknown as CameraState;\n  const valid = position_valid === true && [azimuth, elevation, absolute_zoom].every(Number.isFinite);\n  return { position_valid: valid, azimuth_deg: display(azimuth, valid), elevation_deg: display(elevation, valid), zoom_factor: display(absolute_zoom, valid) };\n}\n"
+    }
+  },
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": {
+    "direction": "row",
+    "first": "Image!xrealCamera",
+    "second": {
+      "direction": "column",
+      "first": "Tab!xrealTelemetry",
+      "second": "RawMessages!xrealFrameTime",
+      "splitPercentage": 88
+    },
+    "splitPercentage": 80
+  }
+}

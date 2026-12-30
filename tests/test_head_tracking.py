@@ -160,6 +160,8 @@ class FakeCamera:
         self.delay.set()
         self.retcode = "confirmed"
         self.motion_mode = "absolute"
+        self.heartbeats = []
+        self.tracking_error = None
 
     def arm(self):
         self.generation += 1
@@ -168,9 +170,11 @@ class FakeCamera:
                 "position": self.position, "ranges": RANGES, "motion_mode": self.motion_mode,
                 "control_hz": 5, "pulse_ms": 450}
 
-    def state(self, lease):
+    def state(self, lease, deadline=None):
+        if deadline is not None:
+            self.heartbeats.append(deadline)
         return {"active": lease == self.lease, "available": self.available, "busy": False,
-                "position": self.position, "reason": self.reason}
+                "position": self.position, "reason": self.reason, "tracking_error": self.tracking_error}
 
     def release(self, lease):
         if self.lease == lease:
@@ -315,6 +319,42 @@ class HeadControllerTest(TestCase):
         self.assertEqual(self.control.mode, HOLD)
         self.assertIsNone(self.camera.lease)
         self.assertEqual(self.camera.commands, [])
+
+    def test_continuous_renews_lease_during_slow_request_only_with_fresh_udp(self):
+        self.camera.motion_mode, self.camera.retcode = "continuous", "accepted"
+        self.head()
+        self.control.command("enable")
+        self.camera.delay.clear()
+        self.head(10)
+        self.control.tick()
+        self.assertTrue(wait_for(lambda: len(self.camera.commands) == 1))
+        for _ in range(6):
+            self.clock.advance(0.11)
+            self.head(10)
+            self.control.tick()
+        self.assertEqual(len(self.camera.commands), 1)
+        self.assertEqual(len(self.camera.heartbeats), 6)
+        self.assertAlmostEqual(self.camera.heartbeats[-1], self.clock() + CONFIG.timeout)
+        self.assertEqual(self.control.mode, HEAD_TRACKING)
+        self.clock.advance(0.51)
+        self.control.tick()
+        self.assertEqual(self.control.mode, HOLD)
+        self.assertEqual(len(self.camera.heartbeats), 6)
+
+    def test_continuous_hold_preserves_ptz_failure_reason_and_last_position(self):
+        self.camera.motion_mode = "continuous"
+        self.head()
+        self.control.command("enable")
+        self.camera.lease = None
+        self.camera.tracking_error = "PTZ pan fault"
+        self.clock.advance(0.11)
+        self.control.tick()
+        status = self.control.status()
+        self.assertEqual(status["mode"], HOLD)
+        self.assertEqual(status["reason"], "PTZ pan fault")
+        self.assertEqual(status["motion_mode"], "continuous")
+        self.assertEqual(status["last_position"], POSITION)
+        self.assertIsNone(status["target"])
 
     def test_manual_stop_failure_and_no_automatic_resume(self):
         for reason, expected in (("manual", MANUAL), ("stop", HOLD), ("failed", HOLD)):

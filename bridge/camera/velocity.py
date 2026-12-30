@@ -1,6 +1,6 @@
 from math import copysign
 
-from . import NATIVE_SCALE, TOLERANCE
+from . import MSG_VELOCITY_DIRECTION, MSG_VELOCITY_STALLED, MSG_VELOCITY_ZOOM, NATIVE_SCALE, TOLERANCE
 
 
 class VelocityLoop:
@@ -16,17 +16,24 @@ class VelocityLoop:
         self.last_at = None
         self.reference = None
         self.progress_at = None
+        self.error = None
 
     def observe(self, position, now):
+        self.error = None
         if self.reference is None:
             return True
         if position.zoom != self.reference[2]:
+            self.error = MSG_VELOCITY_ZOOM
             return False
         for axis, speed in enumerate(self.speed):
             if not speed:
                 continue
             progress = (position.values()[axis] - self.reference[axis]) * copysign(1, speed)
-            if progress < -TOLERANCE[axis] or (now - self.progress_at[axis] >= self.progress_timeout and progress <= 0):
+            if progress < -TOLERANCE[axis]:
+                self.error = MSG_VELOCITY_DIRECTION[axis]
+                return False
+            if now - self.progress_at[axis] >= self.progress_timeout and progress <= 0:
+                self.error = MSG_VELOCITY_STALLED[axis]
                 return False
             if progress > 0:
                 self.reference[axis] = position.values()[axis]
