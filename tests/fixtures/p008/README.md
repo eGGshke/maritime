@@ -30,7 +30,7 @@ bash tests/fixtures/p008/run.sh --native
 
 ## Наблюдение в Foxglove
 
-Для Docker в WSL2 с доступом Jetson к телеметрии и ZIP после каждого прогона см. [запуск P008 с Jetson](../../../docs/now/P008-Jetson.md).
+Для Docker в WSL2 с доступом Jetson к телеметрии и ZIP после каждого прогона см. [запуск P008 с Jetson](../../../docs/guides/P008-Jetson.md).
 
 Из корня проекта на macOS или Linux/WSL2 с работающим графическим интерфейсом:
 

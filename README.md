@@ -12,7 +12,7 @@
 | MAVLink | `ws://127.0.0.1:8767` | [MAVLink](foxglove/MAVLink.json) |
 | Модульная модель P008 | `ws://127.0.0.1:18766` | [WAM-V](foxglove/WAM-V.json) |
 
-[План](docs/now/README.md) · [WSL2](docs/now/WSL2.md) · [MAVLink](foxglove/README-MAVLink.md) · [Топики](docs/topics-list)
+[MVP](docs/MVP.md) · [План](docs/tasks/README.md) · [WSL2](docs/guides/WSL2.md) · [MAVLink](foxglove/README-MAVLink.md) · [Топики](docs/topics-list)
 
 ## Команды
 
@@ -235,6 +235,6 @@ bash tests/fixtures/p008/run.sh  # Проверка в Docker
 bash tests/fixtures/p008/run.sh --native-simulator  # macOS, ROS 2 в Docker
 ```
 
-[Модель и сценарии](tests/fixtures/p008/README.md) · [Jetson и архивы](docs/now/P008-Jetson.md)
+[Модель и сценарии](tests/fixtures/p008/README.md) · [Jetson и архивы](docs/guides/P008-Jetson.md)
 
 </details>

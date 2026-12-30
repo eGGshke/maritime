@@ -1,6 +1,6 @@
 # Запись сеансов и наблюдение с Jetson
 
-[Карта MVP](MVP.md) · [Модель и эксперименты](gazebo_mvp.md) · [P008 в WSL2](now/P008-Jetson.md)
+[Карта MVP](MVP.md) · [Модель и эксперименты](gazebo_mvp.md) · [P008 в WSL2](guides/P008-Jetson.md)
 
 ## Как устроена запись MCAP
 

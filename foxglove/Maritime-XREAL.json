@@ -12,49 +12,11 @@
       "synchronize": false,
       "foxglovePanelTitle": "Видео камеры"
     },
-    "Tab!xrealTelemetry": {
-      "activeTabIdx": 0,
-      "tabs": [
-        {
-          "title": "Движение",
-          "layout": {
-            "direction": "column",
-            "first": "Markdown!xrealMotion",
-            "second": "Markdown!xrealBattery",
-            "splitPercentage": 67
-          }
-        },
-        {
-          "title": "Навигация",
-          "layout": {
-            "direction": "column",
-            "first": "map!xrealPosition",
-            "second": "Markdown!xrealCoordinates",
-            "splitPercentage": 65
-          }
-        },
-        {
-          "title": "Осмотр",
-          "layout": {
-            "direction": "column",
-            "first": "Indicator!xrealPtzValidity",
-            "second": "Markdown!xrealPtz",
-            "splitPercentage": 22
-          }
-        }
-      ]
-    },
-    "Markdown!xrealMotion": {
+    "Markdown!xrealTelemetry": {
       "renderMode": "message",
-      "messagePath": "/foxglove_script/xreal_motion.markdown",
-      "fontSize": 24,
-      "foxglovePanelTitle": "Скорость и курс"
-    },
-    "Markdown!xrealBattery": {
-      "renderMode": "message",
-      "messagePath": "/foxglove_script/xreal_battery.markdown",
-      "fontSize": 24,
-      "foxglovePanelTitle": "Заряд АКБ"
+      "messagePath": "/foxglove_script/xreal_telemetry.markdown",
+      "fontSize": 18,
+      "foxglovePanelTitle": "Телеметрия"
     },
     "map!xrealPosition": {
       "layer": "map",
@@ -70,69 +32,13 @@
         }
       },
       "foxglovePanelTitle": "Положение катера"
-    },
-    "Markdown!xrealCoordinates": {
-      "renderMode": "message",
-      "messagePath": "/foxglove_script/xreal_coordinates.markdown",
-      "fontSize": 18,
-      "foxglovePanelTitle": "Координаты"
-    },
-    "Indicator!xrealPtzValidity": {
-      "path": "/foxglove_script/xreal_camera_state.position_valid",
-      "style": "background",
-      "fontSize": 20,
-      "fallbackColor": "#757575",
-      "fallbackLabel": "Нет данных PTZ",
-      "rules": [
-        {
-          "operator": "=",
-          "rawValue": "true",
-          "color": "#2e7d32",
-          "label": "PTZ достоверны"
-        },
-        {
-          "operator": "=",
-          "rawValue": "false",
-          "color": "#b71c1c",
-          "label": "Нет данных PTZ"
-        }
-      ],
-      "foxglovePanelTitle": "Достоверность PTZ"
-    },
-    "Markdown!xrealPtz": {
-      "renderMode": "message",
-      "messagePath": "/foxglove_script/xreal_camera_state.markdown",
-      "fontSize": 18,
-      "foxglovePanelTitle": "Положение камеры"
-    },
-    "Markdown!xrealFrameTime": {
-      "renderMode": "message",
-      "messagePath": "/foxglove_script/xreal_frame_time.markdown",
-      "fontSize": 18,
-      "foxglovePanelTitle": "Время кадра"
     }
   },
   "globalVariables": {},
   "userNodes": {
-    "a3c21fff-aba4-42ed-9276-dcc64c7540b8": {
-      "name": "XREAL · Заряд АКБ",
-      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/mavlink/SYS_STATUS\"];\nexport const output = \"/foxglove_script/xreal_battery\";\n\nconst NO_DATA = \"Нет данных\";\nconst MIN_PCT = 0;\nconst MAX_PCT = 100;\nconst LABEL = \"Заряд АКБ  \\n**\";\nconst UNIT = \"%\";\nconst BOLD_END = \"**\";\n\ntype Battery = { battery_remaining_pct?: number };\ntype Output = { markdown: string };\n\nexport default function script(event: Input<\"/mavlink/SYS_STATUS\">): Output {\n  const { battery_remaining_pct: pct } = event.message as unknown as Battery;\n  const valid = pct !== undefined && Number.isFinite(pct) && pct >= MIN_PCT && pct <= MAX_PCT;\n  return { markdown: LABEL + (valid ? String(pct) + UNIT : NO_DATA) + BOLD_END };\n}\n"
-    },
-    "c93824f2-4e84-45f1-a8fc-c5b77fed15c1": {
-      "name": "XREAL · Фактическое положение PTZ",
-      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/bekt/camera/state\"];\nexport const output = \"/foxglove_script/xreal_camera_state\";\n\nconst NATIVE_SCALE = 10;\nconst NO_DATA = \"—\";\nconst DECIMAL_POINT = \".\";\nconst DECIMAL_COMMA = \",\";\nconst PAN_LABEL = \"Поворот · шкала камеры  \\n**\";\nconst TILT_LABEL = \"**\\n\\nНаклон  \\n**\";\nconst ZOOM_LABEL = \"**\\n\\nОптический зум  \\n**\";\nconst DEGREE = \"°\";\nconst ZOOM_UNIT = \"×\";\nconst BOLD_END = \"**\";\n\ntype CameraState = { position_valid: boolean; azimuth: number; elevation: number; absolute_zoom: number };\ntype Output = { position_valid: boolean; markdown: string };\n\nfunction display(value: number, valid: boolean, unit: string): string {\n  return valid ? String(value / NATIVE_SCALE).replace(DECIMAL_POINT, DECIMAL_COMMA) + unit : NO_DATA;\n}\n\nexport default function script(event: Input<\"/bekt/camera/state\">): Output {\n  const { position_valid, azimuth, elevation, absolute_zoom } = event.message as unknown as CameraState;\n  const valid = position_valid === true && [azimuth, elevation, absolute_zoom].every(Number.isFinite);\n  return { position_valid: valid, markdown: PAN_LABEL + display(azimuth, valid, DEGREE) + TILT_LABEL + display(elevation, valid, DEGREE) + ZOOM_LABEL + display(absolute_zoom, valid, ZOOM_UNIT) + BOLD_END };\n}\n"
-    },
     "b9bb9b3b-4183-47e3-adc8-9970a91d8c01": {
-      "name": "XREAL · Скорость и курс",
-      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/mavlink/VFR_HUD\"];\nexport const output = \"/foxglove_script/xreal_motion\";\n\nconst NO_DATA = \"—\";\nconst DECIMAL_POINT = \".\";\nconst DECIMAL_COMMA = \",\";\nconst SPEED_LABEL = \"Скорость по земле  \\n**\";\nconst COURSE_LABEL = \"**\\n\\nКурс катера  \\n**\";\nconst SPEED_UNIT = \" м/с\";\nconst DEGREE = \"°\";\nconst SPEED_DIGITS = 1;\nconst BOLD_END = \"**\";\n\ntype Motion = { groundspeed?: number; heading?: number };\ntype Output = { markdown: string };\n\nexport default function script(event: Input<\"/mavlink/VFR_HUD\">): Output {\n  const { groundspeed: speed, heading } = event.message as unknown as Motion;\n  const speedText = speed !== undefined && Number.isFinite(speed) ? speed.toFixed(SPEED_DIGITS).replace(DECIMAL_POINT, DECIMAL_COMMA) + SPEED_UNIT : NO_DATA;\n  const courseText = heading !== undefined && Number.isFinite(heading) ? String(heading) + DEGREE : NO_DATA;\n  return { markdown: SPEED_LABEL + speedText + COURSE_LABEL + courseText + BOLD_END };\n}\n"
-    },
-    "10211682-cc3f-4ef6-a3de-808d59fbe5dd": {
-      "name": "XREAL · Координаты MAVLink",
-      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/mavlink/GLOBAL_POSITION_INT\"];\nexport const output = \"/foxglove_script/xreal_coordinates\";\n\nconst NO_DATA = \"—\";\nconst DECIMAL_POINT = \".\";\nconst DECIMAL_COMMA = \",\";\nconst COORDINATE_DIGITS = 7;\nconst LAT_LABEL = \"Широта  \\n**\";\nconst LON_LABEL = \"**\\n\\nДолгота  \\n**\";\nconst BOLD_END = \"**\";\nconst DEGREE = \"°\";\n\ntype Coordinates = { latitude_deg?: number; longitude_deg?: number };\ntype Output = { markdown: string };\n\nfunction display(value: number | undefined): string {\n  return value !== undefined && Number.isFinite(value) ? value.toFixed(COORDINATE_DIGITS).replace(DECIMAL_POINT, DECIMAL_COMMA) + DEGREE : NO_DATA;\n}\n\nexport default function script(event: Input<\"/mavlink/GLOBAL_POSITION_INT\">): Output {\n  const { latitude_deg, longitude_deg } = event.message as unknown as Coordinates;\n  return { markdown: LAT_LABEL + display(latitude_deg) + LON_LABEL + display(longitude_deg) + BOLD_END };\n}\n"
-    },
-    "b0262b04-e426-4d01-a375-4a773bbf8eb8": {
-      "name": "XREAL · Метка последнего кадра",
-      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/bekt/camera/image_raw/compressed\"];\nexport const output = \"/foxglove_script/xreal_frame_time\";\n\nconst LABEL = \"Последний кадр, с  \\n**\";\nconst NO_DATA = \"—\";\nconst BOLD_END = \"**\";\n\ntype Frame = { header?: { stamp?: { sec?: number } } };\ntype Output = { markdown: string };\n\nexport default function script(event: Input<\"/bekt/camera/image_raw/compressed\">): Output {\n  const frame = event.message as unknown as Frame;\n  const sec = frame.header?.stamp?.sec;\n  return { markdown: LABEL + (sec !== undefined && Number.isFinite(sec) ? String(sec) : NO_DATA) + BOLD_END };\n}\n"
+      "name": "XREAL · Телеметрия",
+      "sourceCode": "export const inputs = [\"/mavlink/VFR_HUD\", \"/mavlink/SYS_STATUS\", \"/mavlink/GLOBAL_POSITION_INT\", \"/bekt/camera/state\", \"/bekt/camera/image_raw/compressed\"];\nexport const output = \"/foxglove_script/xreal_telemetry\";\n\nconst [MOTION_TOPIC, BATTERY_TOPIC, COORDINATES_TOPIC, PTZ_TOPIC, FRAME_TOPIC] = inputs;\nconst NO_DATA = \"—\";\nconst BATTERY_NO_DATA = \"Нет данных\";\nconst PTZ_VALID = \"PTZ достоверны\";\nconst PTZ_INVALID = \"Нет данных PTZ\";\nconst DECIMAL_POINT = \".\";\nconst DECIMAL_COMMA = \",\";\nconst DEGREE = \"°\";\nconst SPEED_UNIT = \" м/с\";\nconst PERCENT = \"%\";\nconst ZOOM_UNIT = \"×\";\nconst NO_UNIT = \"\";\nconst SPEED_DIGITS = 1;\nconst COORDINATE_DIGITS = 7;\nconst NATIVE_SCALE = 10;\nconst MIN_PCT = 0;\nconst MAX_PCT = 100;\nconst HARD_BREAK = \"  \\n\";\nconst SECTION_BREAK = \"\\n\\n\";\nconst VALUE_START = \": **\";\nconst BOLD = \"**\";\nconst SPEED_LABEL = \"Скорость по земле\";\nconst COURSE_LABEL = \"Курс катера\";\nconst BATTERY_LABEL = \"Заряд АКБ\";\nconst LAT_LABEL = \"Широта\";\nconst LON_LABEL = \"Долгота\";\nconst PAN_LABEL = \"Поворот (шкала камеры)\";\nconst TILT_LABEL = \"Наклон\";\nconst ZOOM_LABEL = \"Оптический зум\";\nconst FRAME_LABEL = \"Последний кадр, с\";\n\ntype Event = { topic: string; message: unknown };\ntype Motion = { groundspeed?: number; heading?: number };\ntype Battery = { battery_remaining_pct?: number };\ntype Coordinates = { latitude_deg?: number; longitude_deg?: number };\ntype CameraState = { position_valid: boolean; azimuth: number; elevation: number; absolute_zoom: number };\ntype Frame = { header?: { stamp?: { sec?: number } } };\ntype Output = { markdown: string };\n\nlet speed = NO_DATA;\nlet course = NO_DATA;\nlet battery = BATTERY_NO_DATA;\nlet latitude = NO_DATA;\nlet longitude = NO_DATA;\nlet validity = PTZ_INVALID;\nlet pan = NO_DATA;\nlet tilt = NO_DATA;\nlet zoom = NO_DATA;\nlet stamp = NO_DATA;\n\nfunction display(value: number | undefined, unit: string, digits?: number): string {\n  if (value === undefined || !Number.isFinite(value)) return NO_DATA;\n  const text = digits === undefined ? String(value) : value.toFixed(digits);\n  return text.replace(DECIMAL_POINT, DECIMAL_COMMA) + unit;\n}\n\nfunction row(label: string, value: string): string {\n  return label + VALUE_START + value + BOLD;\n}\n\nexport default function script(event: Event): Output {\n  switch (event.topic) {\n    case MOTION_TOPIC: {\n      const motion = event.message as Motion;\n      speed = display(motion.groundspeed, SPEED_UNIT, SPEED_DIGITS);\n      course = display(motion.heading, DEGREE);\n      break;\n    }\n    case BATTERY_TOPIC: {\n      const { battery_remaining_pct: pct } = event.message as Battery;\n      const valid = pct !== undefined && Number.isFinite(pct) && pct >= MIN_PCT && pct <= MAX_PCT;\n      battery = valid ? display(pct, PERCENT) : BATTERY_NO_DATA;\n      break;\n    }\n    case COORDINATES_TOPIC: {\n      const coordinates = event.message as Coordinates;\n      latitude = display(coordinates.latitude_deg, DEGREE, COORDINATE_DIGITS);\n      longitude = display(coordinates.longitude_deg, DEGREE, COORDINATE_DIGITS);\n      break;\n    }\n    case PTZ_TOPIC: {\n      const { position_valid, azimuth, elevation, absolute_zoom } = event.message as CameraState;\n      const valid = position_valid === true && [azimuth, elevation, absolute_zoom].every(Number.isFinite);\n      validity = valid ? PTZ_VALID : PTZ_INVALID;\n      pan = valid ? display(azimuth / NATIVE_SCALE, DEGREE) : NO_DATA;\n      tilt = valid ? display(elevation / NATIVE_SCALE, DEGREE) : NO_DATA;\n      zoom = valid ? display(absolute_zoom / NATIVE_SCALE, ZOOM_UNIT) : NO_DATA;\n      break;\n    }\n    case FRAME_TOPIC: {\n      const frame = event.message as Frame;\n      stamp = display(frame.header?.stamp?.sec, NO_UNIT);\n      break;\n    }\n  }\n  const motion = [row(SPEED_LABEL, speed), row(COURSE_LABEL, course), row(BATTERY_LABEL, battery)].join(HARD_BREAK);\n  const coordinates = [row(LAT_LABEL, latitude), row(LON_LABEL, longitude)].join(HARD_BREAK);\n  const camera = [BOLD + validity + BOLD, row(PAN_LABEL, pan), row(TILT_LABEL, tilt), row(ZOOM_LABEL, zoom)].join(HARD_BREAK);\n  return { markdown: [motion, coordinates, camera, row(FRAME_LABEL, stamp)].join(SECTION_BREAK) };\n}\n"
     }
   },
   "playbackConfig": {
@@ -143,9 +49,9 @@
     "first": "Image!xrealCamera",
     "second": {
       "direction": "column",
-      "first": "Tab!xrealTelemetry",
-      "second": "Markdown!xrealFrameTime",
-      "splitPercentage": 82
+      "first": "Markdown!xrealTelemetry",
+      "second": "map!xrealPosition",
+      "splitPercentage": 70
     },
     "splitPercentage": 80
   }
