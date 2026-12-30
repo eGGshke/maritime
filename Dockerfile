@@ -18,6 +18,12 @@ COPY docker/mavlink-entrypoint.sh docker/mavlink-entrypoint.sh
 ENTRYPOINT ["/bin/bash", "/opt/maritime/docker/mavlink-entrypoint.sh"]
 CMD []
 
+# Объединение WebSocket-потоков без Gazebo, DDS и преобразования данных.
+FROM python-base AS maritime_bridge
+COPY tools/maritime_bridge/ tools/maritime_bridge/
+ENTRYPOINT [".venv/bin/python", "-u", "-m", "tools.maritime_bridge"]
+CMD []
+
 # Нативные Linux-плагины собираются в образе с тем же SDK, который их загружает.
 FROM python-base AS simulator
 RUN apt-get update && apt-get install -y --no-install-recommends curl gnupg \

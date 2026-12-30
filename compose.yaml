@@ -51,7 +51,7 @@ services:
       - service_whitelist:=[^/mavros/cmd/command$$,^/mavros/cmd/arming$$]
 
   mavlink:
-    profiles: [mavlink]
+    profiles: [mavlink, combined]
     build:
       context: .
       target: mavlink
@@ -74,6 +74,25 @@ services:
       MAVLINK_PWM_B: ${MAVLINK_PWM_B:-}
       MAVLINK_PWM_MIN: ${MAVLINK_PWM_MIN:-1000}
       MAVLINK_PWM_MAX: ${MAVLINK_PWM_MAX:-2000}
+
+  maritime_bridge:
+    profiles: [combined]
+    build:
+      context: .
+      target: maritime_bridge
+    network_mode: host
+    init: true
+    depends_on:
+      - ros2
+      - mavlink
+    # Управляющий порт остаётся доступен только локальному оператору.
+    command:
+      - --port
+      - ${MARITIME_BRIDGE_PORT:-8768}
+      - --ros2-url
+      - ws://127.0.0.1:${ROS_FOXGLOVE_PORT:-8765}
+      - --mavlink-url
+      - ws://127.0.0.1:${MAVLINK_WEB_PORT:-8767}
 
   lichtblick:
     profiles: [lichtblick]

@@ -26,6 +26,8 @@ DOCKER = "docker"
 SIMULATOR = "simulator"
 ROS2 = "ros2"
 MAVLINK = "mavlink"
+COMBINED = "combined"
+MARITIME_BRIDGE = "maritime_bridge"
 SERVICES = "services"
 ENVIRONMENT = "environment"
 COMMAND = "command"
@@ -72,14 +74,14 @@ class DockerComposeTest(unittest.TestCase):
         if result.returncode:
             raise unittest.SkipTest(SKIP)
 
-    def config(self, *, wslg=False, overrides=None):
+    def config(self, *, wslg=False, overrides=None, profile=MAVLINK):
         env = os.environ.copy()
         # Не используем реальные IP, порты и настройки локального оператора в тестах.
         names = {line.partition("=")[0] for line in ENV_FILE.read_text().splitlines() if "=" in line and not line.startswith("#")}
         for name in names | {"COMPOSE_FILE", "COMPOSE_PROFILES", "COMPOSE_ENV_FILES", SOFTWARE_RENDERING}:
             env.pop(name, None)
         env.update(overrides or {})
-        args = [self.docker, "compose", "--env-file", str(ENV_FILE), "-f", str(COMPOSE_FILE), "--profile", MAVLINK]
+        args = [self.docker, "compose", "--env-file", str(ENV_FILE), "-f", str(COMPOSE_FILE), "--profile", profile]
         if wslg:
             args.extend(("-f", str(WSLG_FILE)))
         args.extend(("config", "--format", "json"))
@@ -94,7 +96,7 @@ class DockerComposeTest(unittest.TestCase):
             self.assertEqual(service[NETWORK], HOST_NETWORK)
             self.assertEqual(service["build"]["target"], name)
             self.assertNotIn("ports", service)
-        self.assertEqual(services[MAVLINK]["profiles"], [MAVLINK])
+        self.assertCountEqual(services[MAVLINK]["profiles"], [MAVLINK, COMBINED])
         self.assertEqual(services[MAVLINK][ENVIRONMENT]["MAVLINK_SERVO_ENABLE"], "0")
         self.assertEqual(services[MAVLINK][ENVIRONMENT]["MAVLINK_PWM_MIN"], "1000")
         self.assertEqual(services[MAVLINK][ENVIRONMENT]["MAVLINK_PWM_MAX"], "2000")
@@ -108,6 +110,16 @@ class DockerComposeTest(unittest.TestCase):
         self.assertIn(f"address:={LOOPBACK}", command)
         self.assertIn(SERVICE_FILTER, command)
         self.assertIn(CAPABILITIES, command)
+
+    def test_combined_profile_preserves_upstreams_and_ports(self):
+        overrides = {"MARITIME_BRIDGE_PORT": "18008", "ROS_FOXGLOVE_PORT": "18005", "MAVLINK_WEB_PORT": "18007"}
+        services = self.config(profile=COMBINED, overrides=overrides)[SERVICES]
+        bridge = services[MARITIME_BRIDGE]
+        self.assertEqual(bridge[NETWORK], HOST_NETWORK)
+        self.assertEqual(bridge["build"]["target"], MARITIME_BRIDGE)
+        self.assertEqual(set(bridge["depends_on"]), {ROS2, MAVLINK})
+        self.assertEqual(bridge[COMMAND], ["--port", "18008", "--ros2-url", "ws://127.0.0.1:18005",
+                                           "--mavlink-url", "ws://127.0.0.1:18007"])
 
     def test_ros2_network_settings_and_read_only_capability_are_configurable(self):
         overrides = {"ROS_DOMAIN_ID": "7", "ROS_STATIC_PEERS": "192.0.2.10;192.0.2.20", "ROS_FOXGLOVE_PORT": "18000",
