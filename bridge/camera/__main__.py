@@ -49,7 +49,7 @@ class CameraNode(Node):
             self.disabled_status = str(error)
             self.get_logger().error(self.disabled_status)
         else:
-            self.controller = PTZController(ISAPIClient(config, self.gate), self.gate, motion)
+            self.controller = PTZController(ISAPIClient(config, self.gate, timeout=motion.http_timeout_s), self.gate, motion)
             self.controller.start()
             path = os.environ.get(ENV_CAMERA_SOCKET)
             if path:

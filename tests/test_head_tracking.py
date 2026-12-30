@@ -26,7 +26,7 @@ OTHER = "127.0.0.2"
 FORMAT = "<6d"
 POSITION = (1500, 450, 20)
 RANGES = ((0, 3550), (0, 900), (10, 40))
-CONFIG = Config(smoothing=0)
+CONFIG = Config(smoothing=0, max_hz=5, state_interval_s=0.1, auto_reconnect=False)
 WAIT_S = 2
 
 
@@ -87,11 +87,12 @@ class ReceiverTest(TestCase):
         self.assertEqual(latest.snapshot()[0].yaw, 25)
 
     def test_config_strict_limits_and_invertible_axes(self):
-        for env in ({"HEAD_TRACKING_SOURCE_IP": "0.0.0.0"}, {"HEAD_TRACKING_MAX_HZ": "6"},
+        for env in ({"HEAD_TRACKING_SOURCE_IP": "0.0.0.0"}, {"HEAD_TRACKING_MAX_HZ": "11"},
                     {"HEAD_TRACKING_TIMEOUT_MS": "501"}, {"HEAD_TRACKING_YAW_GAIN": "nan"},
                     {"HEAD_TRACKING_MIN_DELTA_DEG": "0.1"}, {"HEAD_TRACKING_MIN_DELTA_DEG": "nan"},
                     {"HEAD_TRACKING_DEAD_ZONE_BLEND_DEG": "-1"}, {"HEAD_TRACKING_DEAD_ZONE_BLEND_DEG": "inf"},
-                    {"HEAD_TRACKING_PITCH_AXIS": "yaw"}, {"HEAD_TRACKING_PITCH_DEAD_ZONE_DEG": "-1"}):
+                    {"HEAD_TRACKING_PITCH_AXIS": "yaw"}, {"HEAD_TRACKING_PITCH_DEAD_ZONE_DEG": "-1"},
+                    {"HEAD_TRACKING_AUTO_RECONNECT": "yes"}, {"HEAD_TRACKING_STATE_INTERVAL_S": "0.2"}):
             with self.assertRaises(ValueError):
                 Config.from_env(env)
         self.assertEqual(Config.from_env({"HEAD_TRACKING_YAW_GAIN": "-2"}).yaw_gain, -2)
@@ -162,19 +163,25 @@ class FakeCamera:
         self.motion_mode = "absolute"
         self.heartbeats = []
         self.tracking_error = None
+        self.recoverable = True
+        self.manual_epoch = None
 
-    def arm(self):
+    def arm(self, recover=False, manual_epoch=None):
         self.generation += 1
-        self.lease = str(self.generation) if self.available else None
+        allowed = not recover or self.recoverable and self.manual_epoch == manual_epoch
+        self.lease = str(self.generation) if self.available and allowed else None
+        if self.lease is not None:
+            self.reason = self.tracking_error = None
         return {"lease": self.lease, "available": self.available, "busy": False,
                 "position": self.position, "ranges": RANGES, "motion_mode": self.motion_mode,
-                "control_hz": 5, "pulse_ms": 450}
+                "control_hz": 5, "pulse_ms": 450, "recoverable": self.recoverable, "manual_epoch": self.manual_epoch}
 
-    def state(self, lease, deadline=None):
+    def state(self, lease, deadline=None, target=None):
         if deadline is not None:
             self.heartbeats.append(deadline)
-        return {"active": lease == self.lease, "available": self.available, "busy": False,
-                "position": self.position, "reason": self.reason, "tracking_error": self.tracking_error}
+        return {"active": lease is not None and lease == self.lease, "available": self.available, "busy": False,
+                "position": self.position, "reason": self.reason, "tracking_error": self.tracking_error,
+                "recoverable": self.recoverable, "manual_epoch": self.manual_epoch}
 
     def release(self, lease):
         if self.lease == lease:
@@ -382,6 +389,68 @@ class HeadControllerTest(TestCase):
             self.clock.advance(0.11)
             self.control.tick()
         self.assertEqual(self.control.mode, HOLD)
+
+    def test_auto_reconnect_recalibrates_after_udp_loss_without_old_target(self):
+        self.control.config = replace(CONFIG, auto_reconnect=True)
+        self.camera.motion_mode, self.camera.retcode = "continuous", "accepted"
+        self.head()
+        self.control.command("enable")
+        self.send(10)
+        self.clock.advance(0.51)
+        self.control.tick()
+        self.assertTrue(self.control.status()["recovering"])
+        self.assertEqual(self.control.mode, HOLD)
+        self.camera.position = (1800, 300, 20)
+        self.clock.advance(0.51)
+        self.head(40, 10)
+        self.control.tick()
+        self.assertEqual(self.control.mode, HEAD_TRACKING)
+        self.assertEqual(self.control.status()["neutral_position"], (1800, 300, 20))
+        self.assertEqual(self.control.target, (1800, 300))
+        self.assertEqual(len(self.camera.commands), 1)
+        self.send(50, 20)
+        self.assertEqual(self.camera.position, (2000, 400, 20))
+
+    def test_auto_reconnect_after_ipc_failure_and_stop_during_outage(self):
+        self.control.config = replace(CONFIG, auto_reconnect=True)
+        self.camera.motion_mode = "continuous"
+        self.head()
+        self.control.command("enable")
+        with patch.object(self.camera, "state", side_effect=IPCError):
+            self.clock.advance(0.11)
+            self.head(10)
+            self.control.tick()
+        self.assertTrue(self.control.status()["recovering"])
+        self.clock.advance(0.51)
+        self.head(15)
+        self.control.tick()
+        self.assertEqual(self.control.mode, HEAD_TRACKING)
+        self.clock.advance(0.51)
+        self.control.tick()
+        self.assertTrue(self.control.status()["recovering"])
+        self.camera.reason, self.camera.manual_epoch = "stop", "new-manual-epoch"
+        self.clock.advance(0.51)
+        self.head(30)
+        self.control.tick()
+        self.assertEqual(self.control.mode, HOLD)
+        self.assertFalse(self.control.status()["recovering"])
+        self.assertEqual(self.camera.commands, [])
+
+    def test_explicit_hold_cancels_pending_auto_reconnect(self):
+        self.control.config = replace(CONFIG, auto_reconnect=True)
+        self.camera.motion_mode = "continuous"
+        self.head()
+        self.control.command("enable")
+        self.clock.advance(0.51)
+        self.control.tick()
+        self.assertTrue(self.control.status()["recovering"])
+        self.control.command("hold")
+        self.clock.advance(1)
+        self.head(20)
+        self.control.tick()
+        self.assertEqual(self.control.mode, HOLD)
+        self.assertFalse(self.control.status()["recovering"])
+        self.assertEqual(self.camera.commands, [])
 
 
 class SharedPTZTest(TestCase):

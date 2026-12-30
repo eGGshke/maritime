@@ -40,12 +40,17 @@ MOTION_DEFAULTS = {
 MOTION_OVERRIDES = dict(zip(MOTION_DEFAULTS, ("4", "3", "0.4", "12", "8", "0.8", "0.2", "0.08", "3", "3")))
 SMOOTHING_OVERRIDES = {"HEAD_TRACKING_MIN_DELTA_DEG": "0.5", "HEAD_TRACKING_DEAD_ZONE_BLEND_DEG": "3",
                        "HEAD_TRACKING_SMOOTHING_S": "0.15", "HEAD_TRACKING_PITCH_AXIS": "roll",
-                       "HEAD_TRACKING_PITCH_DEAD_ZONE_DEG": "0.5"}
+                       "HEAD_TRACKING_PITCH_DEAD_ZONE_DEG": "0.5", "HEAD_TRACKING_STATE_INTERVAL_S": "0.08",
+                       "HEAD_TRACKING_AUTO_RECONNECT": "0", "HEAD_TRACKING_RECONNECT_INTERVAL_S": "0.9"}
 VELOCITY_OVERRIDES = {"CAM_PTZ_MODE": "continuous", "CAM_PTZ_MOMENTARY_VERIFIED": "1",
                       "CAM_PTZ_PAN_MAX_SPEED": "40", "CAM_PTZ_TILT_MAX_SPEED": "30", "CAM_PTZ_MIN_SPEED": "6",
                       "CAM_PTZ_ACCELERATION": "120", "CAM_PTZ_DECELERATION": "180", "CAM_PTZ_POSITION_KP": "5",
                       "CAM_PTZ_CONTROL_HZ": "4", "CAM_PTZ_PULSE_MS": "480", "CAM_PTZ_POSITION_TOLERANCE_DEG": "0.4",
-                      "CAM_PTZ_PAN_DIRECTION": "-1", "CAM_PTZ_TILT_DIRECTION": "-1"}
+                      "CAM_PTZ_PAN_DIRECTION": "-1", "CAM_PTZ_TILT_DIRECTION": "-1",
+                      "CAM_PTZ_REVERSAL_SETTLE_S": "0.2", "CAM_PTZ_REVERSAL_TIMEOUT_S": "1.5",
+                      "CAM_PTZ_DIRECTION_GRACE_S": "0.3", "CAM_PTZ_DIRECTION_TOLERANCE_DEG": "3",
+                      "CAM_PTZ_BRAKE_ZONE_DEG": "4", "CAM_PTZ_RECONNECT_INTERVAL_S": "0.8",
+                      "CAM_PTZ_HTTP_CONNECT_TIMEOUT_S": "0.6", "CAM_PTZ_HTTP_READ_TIMEOUT_S": "0.8"}
 SERVICES = "services"
 ENVIRONMENT = "environment"
 COMMAND = "command"
@@ -170,8 +175,9 @@ class DockerComposeTest(unittest.TestCase):
         self.assertFalse(set(CAMERA_ENV) & set(tracking[ENVIRONMENT]))
         self.assertEqual(tracking[ENVIRONMENT]["HEAD_TRACKING_PORT"], "14242")
         self.assertEqual(tracking[ENVIRONMENT]["HEAD_TRACKING_SOURCE_IP"], "192.0.2.30")
-        self.assertEqual(tracking[ENVIRONMENT]["HEAD_TRACKING_MAX_HZ"], "5")
+        self.assertEqual(tracking[ENVIRONMENT]["HEAD_TRACKING_MAX_HZ"], "10")
         self.assertEqual(tracking[ENVIRONMENT]["HEAD_TRACKING_TIMEOUT_MS"], "500")
+        self.assertEqual(tracking[ENVIRONMENT]["HEAD_TRACKING_AUTO_RECONNECT"], "1")
         self.assertEqual(tracking["volumes"], services[CAMERA]["volumes"])
 
     def test_motion_and_smoothing_settings_are_forwarded_to_correct_service(self):

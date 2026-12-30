@@ -5,16 +5,21 @@ from xml.etree import ElementTree as ET
 
 from . import (
     ABSOLUTE, ABSOLUTE_HIGH, AUTH_HTTP_CODES, AUTH_XML_CODES, AXES, AZIMUTH, CAPABILITIES, CAP_ROOTS, CONTINUOUS,
-    ELEVATION, EMPTY, GET, HTML_PREFIXES, HTML_TAG, IO_TIMEOUT_S, MAX, MAX_TAG, MIN, MIN_TAG, MODEL_RANGES,
+    ELEVATION, EMPTY, GET, HTML_PREFIXES, HTML_TAG, PTZ_HTTP_TIMEOUT_S, MAX, MAX_TAG, MIN, MIN_TAG, MODEL_RANGES,
     NOT_CONTINUOUS, NOT_MOMENTARY, OK_CODE, OK_STRING, PAN, MOMENTARY, MOMENTARY_TAG, DURATION,
     ISAPI_SPEED_LIMIT, MAX_PULSE_MS,
     PTZ_DATA, PTZ_STATUS, PUT, RANGE_PATHS, SPEED_ZOOM, STATUS, STATUS_CODE, STATUS_STRING, SUB_STATUS, TILT,
+    TRANSIENT_HTTP_CODES,
     TRUE, XML_ENCODING, XML_HEADERS, XML_MAX_BYTES, XML_NAMESPACE, XML_NAMESPACE_END, XML_NAMESPACE_KEY, XML_VERSION,
     XML_VERSION_KEY, ZOOM,
 )
 
 
 class CameraError(Exception):
+    pass
+
+
+class TransportError(CameraError):
     pass
 
 
@@ -141,7 +146,7 @@ def confirm_response(data):
 
 
 class ISAPIClient:
-    def __init__(self, config, gate, session=None):
+    def __init__(self, config, gate, session=None, timeout=PTZ_HTTP_TIMEOUT_S):
         if session is None:
             import requests
             from requests.auth import HTTPDigestAuth
@@ -149,15 +154,18 @@ class ISAPIClient:
             session.trust_env = False
             session.auth = HTTPDigestAuth(config.user, config.password)
         self.config, self.gate, self.session = config, gate, session
+        self.timeout = timeout
 
     def _request(self, method, endpoint, data=None):
         if self.gate.blocked.is_set():
             raise AuthorizationError()
         try:
             with self.session.request(method, self.config.http_url(endpoint), data=data, headers=XML_HEADERS,
-                                      timeout=IO_TIMEOUT_S, allow_redirects=False, stream=True) as response:
+                                      timeout=self.timeout, allow_redirects=False, stream=True) as response:
                 if response.status_code in AUTH_HTTP_CODES or 300 <= response.status_code < 400:
                     raise AuthorizationError()
+                if response.status_code in TRANSIENT_HTTP_CODES or 500 <= response.status_code < 600:
+                    raise TransportError()
                 if 400 <= response.status_code < 500:
                     raise RejectedError()
                 if not 200 <= response.status_code < 300:
@@ -178,8 +186,16 @@ class ISAPIClient:
             raise
         except CameraError:
             raise
-        except Exception:
+        except OSError:
             # Исключения транспорта и URL не передаются в логи или ROS2.
+            raise TransportError() from None
+        except Exception as error:
+            try:
+                from urllib3.exceptions import HTTPError
+            except ImportError:
+                raise CameraError() from None
+            if isinstance(error, HTTPError):
+                raise TransportError() from None
             raise CameraError() from None
 
     def capabilities(self):

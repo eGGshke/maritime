@@ -15,6 +15,8 @@ from . import (
     MAX_MIN_DELTA_DEG, NATIVE_SCALE,
     MS_PER_S, RECEIVE_TIMEOUT_S, RECEIVER_JOIN_S,
     SMOOTHING_S, TIMEOUT_MS, UDP_HOST, UDP_PORT, UDP_SOURCE, YAW_GAIN,
+    AUTO_RECONNECT, BOOL_VALUES, ENV_AUTO_RECONNECT, ENV_RECONNECT_INTERVAL, ENV_STATE_INTERVAL,
+    RECONNECT_INTERVAL_S, RECONNECT_INTERVAL_RANGE, STATE_INTERVAL_S, STATE_INTERVAL_RANGE,
 )
 
 
@@ -33,6 +35,9 @@ class Config:
     dead_zone_blend: float = DEAD_ZONE_BLEND_DEG
     pitch_axis: str = PITCH
     pitch_dead_zone: float | None = None
+    state_interval_s: float = STATE_INTERVAL_S
+    reconnect_interval_s: float = RECONNECT_INTERVAL_S
+    auto_reconnect: bool = AUTO_RECONNECT
 
     def __post_init__(self):
         try:
@@ -46,7 +51,10 @@ class Config:
                     or not MIN_DELTA_DEG <= self.min_delta_deg <= MAX_MIN_DELTA_DEG
                     or not 0 <= self.dead_zone_blend <= MAX_DEAD_ZONE_BLEND_DEG
                     or self.pitch_axis not in (PITCH, ROLL)
-                    or self.pitch_dead_zone is not None and not 0 <= self.pitch_dead_zone <= ANGLE_LIMIT):
+                    or self.pitch_dead_zone is not None and not 0 <= self.pitch_dead_zone <= ANGLE_LIMIT
+                    or not STATE_INTERVAL_RANGE[0] <= self.state_interval_s <= STATE_INTERVAL_RANGE[1]
+                    or not RECONNECT_INTERVAL_RANGE[0] <= self.reconnect_interval_s <= RECONNECT_INTERVAL_RANGE[1]
+                    or type(self.auto_reconnect) is not bool):
                 raise ValueError()
         except ValueError:
             raise ValueError(MSG_INVALID_CONFIG) from None
@@ -55,13 +63,18 @@ class Config:
     def from_env(cls, env=None):
         env = os.environ if env is None else env
         try:
+            reconnect = env.get(ENV_AUTO_RECONNECT, BOOL_VALUES[int(AUTO_RECONNECT)])
+            if reconnect not in BOOL_VALUES:
+                raise ValueError()
             return cls(env.get(ENV_HOST, UDP_HOST), env.get(ENV_SOURCE, UDP_SOURCE), int(env.get(ENV_PORT, UDP_PORT)),
                        float(env.get(ENV_DEAD_ZONE, DEAD_ZONE_DEG)), float(env.get(ENV_YAW_GAIN, YAW_GAIN)),
                        float(env.get(ENV_PITCH_GAIN, PITCH_GAIN)), float(env.get(ENV_HZ, MAX_HZ)),
                        int(env.get(ENV_TIMEOUT, TIMEOUT_MS)), float(env.get(ENV_SMOOTHING, SMOOTHING_S)),
                        float(env.get(ENV_MIN_DELTA, MIN_DELTA_DEG)), float(env.get(ENV_DEAD_ZONE_BLEND, DEAD_ZONE_BLEND_DEG)),
                        env.get(ENV_PITCH_AXIS, PITCH),
-                       float(env[ENV_PITCH_DEAD_ZONE]) if env.get(ENV_PITCH_DEAD_ZONE) else None)
+                       float(env[ENV_PITCH_DEAD_ZONE]) if env.get(ENV_PITCH_DEAD_ZONE) else None,
+                       float(env.get(ENV_STATE_INTERVAL, STATE_INTERVAL_S)),
+                       float(env.get(ENV_RECONNECT_INTERVAL, RECONNECT_INTERVAL_S)), reconnect == BOOL_VALUES[1])
         except ValueError:
             raise ValueError(MSG_INVALID_CONFIG) from None
 
