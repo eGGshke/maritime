@@ -8,9 +8,12 @@ from threading import Event, Lock, Thread
 from time import monotonic
 
 from . import (
-    ANGLE_LIMIT, DEAD_ZONE_DEG, ENV_DEAD_ZONE, ENV_HOST, ENV_HZ, ENV_PITCH_GAIN, ENV_PORT, ENV_SMOOTHING,
+    ANGLE_LIMIT, DEAD_ZONE_DEG, DEAD_ZONE_BLEND_DEG, ENV_DEAD_ZONE, ENV_DEAD_ZONE_BLEND, ENV_HOST, ENV_HZ,
+    ENV_PITCH_GAIN, ENV_PORT, ENV_SMOOTHING,
     ENV_SOURCE, ENV_TIMEOUT, ENV_YAW_GAIN, MAX_HZ, MSG_INVALID_CONFIG, PACKET_FORMAT, PACKET_SIZE, PITCH_GAIN,
-    MAX_GAIN, MAX_SMOOTHING_S, MIN_PORT, MAX_PORT, MS_PER_S, RECEIVE_TIMEOUT_S, RECEIVER_JOIN_S,
+    ENV_MIN_DELTA, MAX_DEAD_ZONE_BLEND_DEG, MAX_GAIN, MAX_SMOOTHING_S, MIN_PORT, MAX_PORT, MIN_DELTA_DEG,
+    MAX_MIN_DELTA_DEG, NATIVE_SCALE,
+    MS_PER_S, RECEIVE_TIMEOUT_S, RECEIVER_JOIN_S,
     SMOOTHING_S, TIMEOUT_MS, UDP_HOST, UDP_PORT, UDP_SOURCE, YAW_GAIN,
 )
 
@@ -26,6 +29,8 @@ class Config:
     max_hz: float = MAX_HZ
     timeout_ms: int = TIMEOUT_MS
     smoothing: float = SMOOTHING_S
+    min_delta_deg: float = MIN_DELTA_DEG
+    dead_zone_blend: float = DEAD_ZONE_BLEND_DEG
 
     def __post_init__(self):
         try:
@@ -35,7 +40,9 @@ class Config:
                     or not MIN_PORT <= self.port <= MAX_PORT or not 1 <= self.timeout_ms <= TIMEOUT_MS
                     or not 0 < self.max_hz <= MAX_HZ or not 0 <= self.dead_zone <= ANGLE_LIMIT
                     or not 0 < abs(self.yaw_gain) <= MAX_GAIN or not 0 < abs(self.pitch_gain) <= MAX_GAIN
-                    or not 0 <= self.smoothing <= MAX_SMOOTHING_S):
+                    or not 0 <= self.smoothing <= MAX_SMOOTHING_S
+                    or not MIN_DELTA_DEG <= self.min_delta_deg <= MAX_MIN_DELTA_DEG
+                    or not 0 <= self.dead_zone_blend <= MAX_DEAD_ZONE_BLEND_DEG):
                 raise ValueError()
         except ValueError:
             raise ValueError(MSG_INVALID_CONFIG) from None
@@ -47,13 +54,18 @@ class Config:
             return cls(env.get(ENV_HOST, UDP_HOST), env.get(ENV_SOURCE, UDP_SOURCE), int(env.get(ENV_PORT, UDP_PORT)),
                        float(env.get(ENV_DEAD_ZONE, DEAD_ZONE_DEG)), float(env.get(ENV_YAW_GAIN, YAW_GAIN)),
                        float(env.get(ENV_PITCH_GAIN, PITCH_GAIN)), float(env.get(ENV_HZ, MAX_HZ)),
-                       int(env.get(ENV_TIMEOUT, TIMEOUT_MS)), float(env.get(ENV_SMOOTHING, SMOOTHING_S)))
+                       int(env.get(ENV_TIMEOUT, TIMEOUT_MS)), float(env.get(ENV_SMOOTHING, SMOOTHING_S)),
+                       float(env.get(ENV_MIN_DELTA, MIN_DELTA_DEG)), float(env.get(ENV_DEAD_ZONE_BLEND, DEAD_ZONE_BLEND_DEG)))
         except ValueError:
             raise ValueError(MSG_INVALID_CONFIG) from None
 
     @property
     def timeout(self):
         return self.timeout_ms / MS_PER_S
+
+    @property
+    def min_delta(self):
+        return self.min_delta_deg * NATIVE_SCALE
 
 
 @dataclass(frozen=True)

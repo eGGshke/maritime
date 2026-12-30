@@ -8,7 +8,7 @@ from . import (
     ACCEPTED, ACTION, ACTIVE, AGE_MS, ARM, AVAILABLE, BUSY, CAMERA_SOCKET, CODE, CONFIRMED, DEADLINE, ENABLE, HEAD_TRACKING,
     HOLD, LEASE, LIMIT, MANUAL, MANUAL_OVERRIDE, MOVE_TIMEOUT_S, MSG_CENTER, MSG_HOLD, MSG_INVALID_COMMAND,
     MSG_LOST, MSG_MANUAL, MSG_OVERRIDE, MSG_TIMEOUT, MSG_TRACK, MSG_UNCONFIRMED, MSG_WAIT_CAMERA, MSG_WAIT_HEAD,
-    POSITION, POSITION_TOLERANCE, RANGES, REASON, RECENTER, RELEASE, STALE, STATE_INTERVAL_S, STATUS, TARGET, TRACK,
+    POSITION, RANGES, REASON, RECENTER, RELEASE, STALE, STATE_INTERVAL_S, STATUS, TARGET, TRACK,
     MODE, MS_PER_S, OK, ORIENTATION, REJECTED,
 )
 from .filter import Calibration
@@ -171,7 +171,7 @@ class Controller:
                 return
             self.target = self.calibration.target(head)
             if (not ready or self.flight is not None or self.clock() - self.last_sent < 1 / self.config.max_hz
-                    or all(abs(a - b) <= POSITION_TOLERANCE for a, b in zip(self.position, self.target))):
+                    or all(abs(a - b) <= self.config.min_delta for a, b in zip(self.position, self.target))):
                 return
             self._send(head, self.target)
 

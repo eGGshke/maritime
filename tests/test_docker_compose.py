@@ -31,6 +31,15 @@ MARITIME_BRIDGE = "maritime_bridge"
 CAMERA = "camera"
 HEAD_TRACKING = "head_tracking"
 CAMERA_ENV = {"CAM_IP": "192.0.2.64", "CAM_USER": "fixture", "CAM_PASSWORD": "fixture-password"}
+MOTION_DEFAULTS = {
+    "CAM_PTZ_MANUAL_PAN_STEP_DEG": "5", "CAM_PTZ_MANUAL_TILT_STEP_DEG": "5", "CAM_PTZ_MANUAL_ZOOM_STEP": "0.2",
+    "CAM_PTZ_TRACK_PAN_STEP_DEG": "10", "CAM_PTZ_TRACK_TILT_STEP_DEG": "10",
+    "CAM_PTZ_IDLE_POLL_S": "0.5", "CAM_PTZ_MANUAL_CONFIRM_POLL_S": "0.25", "CAM_PTZ_TRACK_CONFIRM_POLL_S": "0.1",
+    "CAM_PTZ_CONFIRM_TIMEOUT_S": "4", "CAM_PTZ_CONFIRM_SAMPLES": "2",
+}
+MOTION_OVERRIDES = dict(zip(MOTION_DEFAULTS, ("4", "3", "0.4", "12", "8", "0.8", "0.2", "0.08", "3", "3")))
+SMOOTHING_OVERRIDES = {"HEAD_TRACKING_MIN_DELTA_DEG": "0.5", "HEAD_TRACKING_DEAD_ZONE_BLEND_DEG": "3",
+                       "HEAD_TRACKING_SMOOTHING_S": "0.15"}
 SERVICES = "services"
 ENVIRONMENT = "environment"
 COMMAND = "command"
@@ -158,6 +167,19 @@ class DockerComposeTest(unittest.TestCase):
         self.assertEqual(tracking[ENVIRONMENT]["HEAD_TRACKING_MAX_HZ"], "5")
         self.assertEqual(tracking[ENVIRONMENT]["HEAD_TRACKING_TIMEOUT_MS"], "500")
         self.assertEqual(tracking["volumes"], services[CAMERA]["volumes"])
+
+    def test_motion_and_smoothing_settings_are_forwarded_to_correct_service(self):
+        services = self.config(profile=HEAD_TRACKING)[SERVICES]
+        self.assertEqual({key: services[CAMERA][ENVIRONMENT][key] for key in MOTION_DEFAULTS}, MOTION_DEFAULTS)
+        tracking = services[HEAD_TRACKING][ENVIRONMENT]
+        self.assertEqual(tracking["HEAD_TRACKING_MIN_DELTA_DEG"], "0.2")
+        self.assertEqual(tracking["HEAD_TRACKING_DEAD_ZONE_BLEND_DEG"], "2")
+        services = self.config(profile=HEAD_TRACKING, overrides={**MOTION_OVERRIDES, **SMOOTHING_OVERRIDES})[SERVICES]
+        for name, settings in ((CAMERA, MOTION_OVERRIDES), (HEAD_TRACKING, SMOOTHING_OVERRIDES)):
+            self.assertEqual({key: services[name][ENVIRONMENT][key] for key in settings}, settings)
+            for other, service in services.items():
+                if other != name:
+                    self.assertFalse(set(settings) & set(service.get(ENVIRONMENT, {})))
 
     def test_ros2_network_settings_and_read_only_capability_are_configurable(self):
         overrides = {"ROS_DOMAIN_ID": "7", "ROS_STATIC_PEERS": "192.0.2.10;192.0.2.20", "ROS_FOXGLOVE_PORT": "18000",

@@ -13,7 +13,7 @@ from bridge.camera.config import AuthGate
 from bridge.camera.controller import PTZController
 from bridge.camera.isapi import Position
 from bridge.camera.tracking_ipc import TrackingEndpoint
-from tests.test_camera import FakeISAPI
+from tests.test_camera import FAST_MOTION, FakeISAPI
 from tools.head_tracking import HEAD_TRACKING, HOLD, MANUAL
 from tools.head_tracking.controller import Camera, Controller
 from tools.head_tracking.filter import Calibration, yaw_delta
@@ -88,10 +88,14 @@ class ReceiverTest(TestCase):
 
     def test_config_strict_limits_and_invertible_axes(self):
         for env in ({"HEAD_TRACKING_SOURCE_IP": "0.0.0.0"}, {"HEAD_TRACKING_MAX_HZ": "6"},
-                    {"HEAD_TRACKING_TIMEOUT_MS": "501"}, {"HEAD_TRACKING_YAW_GAIN": "nan"}):
+                    {"HEAD_TRACKING_TIMEOUT_MS": "501"}, {"HEAD_TRACKING_YAW_GAIN": "nan"},
+                    {"HEAD_TRACKING_MIN_DELTA_DEG": "0.1"}, {"HEAD_TRACKING_MIN_DELTA_DEG": "nan"},
+                    {"HEAD_TRACKING_DEAD_ZONE_BLEND_DEG": "-1"}, {"HEAD_TRACKING_DEAD_ZONE_BLEND_DEG": "inf"}):
             with self.assertRaises(ValueError):
                 Config.from_env(env)
         self.assertEqual(Config.from_env({"HEAD_TRACKING_YAW_GAIN": "-2"}).yaw_gain, -2)
+        config = Config.from_env({"HEAD_TRACKING_MIN_DELTA_DEG": "0.5", "HEAD_TRACKING_DEAD_ZONE_BLEND_DEG": "3"})
+        self.assertEqual((config.min_delta, config.dead_zone_blend), (5, 3))
 
 
 class FilterTest(TestCase):
@@ -119,6 +123,16 @@ class FilterTest(TestCase):
         calibration = Calibration(config, self.head(0, 0), POSITION, RANGES, self.clock)
         self.clock.advance(0.1)
         self.assertEqual(calibration.target(self.head(10, 10)), (1374, 513))
+
+    def test_soft_dead_zone_and_legacy_threshold(self):
+        calibration = Calibration(CONFIG, self.head(), POSITION, RANGES, self.clock)
+        self.assertEqual(calibration.target(self.head(2, -2)), (1500, 450))
+        self.assertEqual(calibration.target(self.head(2.1, -2.1)), (1500, 450))
+        self.assertEqual(calibration.target(self.head(3, -3)), (1530, 435))
+        self.assertEqual(calibration.target(self.head(4, -4)), (1580, 410))
+        config = replace(CONFIG, dead_zone_blend=0)
+        calibration = Calibration(config, self.head(), POSITION, RANGES, self.clock)
+        self.assertEqual(calibration.target(self.head(3, -3)), (1560, 420))
 
 
 class FakeCamera:
@@ -208,6 +222,16 @@ class HeadControllerTest(TestCase):
         self.control.tick()
         self.assertEqual(self.control.mode, HOLD)
 
+    def test_configured_minimum_delta_suppresses_small_commands(self):
+        self.control.config = replace(CONFIG, min_delta_deg=1, dead_zone=0)
+        self.head()
+        self.assertTrue(self.control.command("enable")["ok"])
+        self.head(0.5)
+        self.control.tick()
+        self.assertEqual(self.camera.commands, [])
+        self.send(0.6)
+        self.assertEqual(self.camera.position, (1512, 450, 20))
+
     def test_rate_limit_and_latest_target_after_delayed_response(self):
         self.head()
         self.control.command("enable")
@@ -281,12 +305,9 @@ class HeadControllerTest(TestCase):
 
 class SharedPTZTest(TestCase):
     def setUp(self):
-        patches = patch.multiple("bridge.camera.controller", POLL_S=0.01, CONFIRM_POLL_S=0.01, CONFIRM_TIMEOUT_S=0.15)
-        patches.start()
-        self.addCleanup(patches.stop)
         self.fake = FakeISAPI()
         self.gate = AuthGate()
-        self.ptz = PTZController(self.fake, self.gate)
+        self.ptz = PTZController(self.fake, self.gate, replace(FAST_MOTION, confirm_timeout_s=0.15))
         self.ptz.start()
         self.addCleanup(self.ptz.close)
         self.assertTrue(wait_for(lambda: self.ptz.snapshot().available))
@@ -299,8 +320,8 @@ class SharedPTZTest(TestCase):
         self.assertEqual(self.ptz.track(5000, -100, lease, monotonic()-1).code, "stale")
         self.assertFalse(self.fake.moves)
         result = self.ptz.track(5000, -100, lease, monotonic()+0.5)
-        self.assertEqual(result.position, Position(2730, 67, 20))
-        self.fake.position = Position(2630, 67, 20)
+        self.assertEqual(result.position, Position(2780, 17, 20))
+        self.fake.position = Position(2630, 17, 20)
         self.assertTrue(wait_for(lambda: not self.ptz.tracking_state(lease)[1]))
         self.assertEqual(self.ptz.track(5000, 0, lease, monotonic()+0.5).code, "cancelled")
         self.assertEqual(len(self.fake.moves), 1)
@@ -336,13 +357,13 @@ class SharedPTZTest(TestCase):
         lease = state["lease"]
         self.assertEqual(state["position"], (2680, 117, 10))
         result = endpoint.handle({"action": "track", "lease": lease, "target": [2800, 117], "deadline": monotonic()+0.5})
-        self.assertEqual(result, {"code": "confirmed", "position": (2730, 117, 10)})
+        self.assertEqual(result, {"code": "confirmed", "position": (2780, 117, 10)})
         self.assertTrue(self.ptz.manual("left").success)
         self.assertFalse(endpoint.handle({"action": "status", "lease": lease})["active"])
         self.assertEqual(endpoint.handle({"action": "status", "lease": lease})["reason"], "manual")
         self.assertEqual(endpoint.handle({"action": "track", "lease": lease, "target": [2800, 117],
                                           "deadline": monotonic()+0.5})["code"], "cancelled")
-        self.assertEqual(self.fake.moves, [Position(2730, 117, 10), Position(2680, 117, 10)])
+        self.assertEqual(self.fake.moves, [Position(2780, 117, 10), Position(2730, 117, 10)])
 
     def test_expired_target_during_status_read_does_not_move(self):
         entered, release = Event(), Event()
@@ -384,6 +405,6 @@ class SharedPTZTest(TestCase):
                 self.assertFalse(camera.state(lease)["active"])
                 self.assertEqual(camera.state(lease)["reason"], "manual")
                 self.assertEqual(camera.track(lease, (2800, 117), monotonic()+0.5)["code"], "cancelled")
-                self.assertEqual(self.fake.moves, [Position(2730, 117, 10), Position(2680, 117, 10)])
+                self.assertEqual(self.fake.moves, [Position(2780, 117, 10), Position(2730, 117, 10)])
             finally:
                 endpoint.close()

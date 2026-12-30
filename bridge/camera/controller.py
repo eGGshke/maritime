@@ -5,11 +5,12 @@ from threading import Condition, Event, Thread
 from time import monotonic
 
 from . import (
-    ACTIONS, BUSY, CANCELLED, CONFIRMED, CONFIRM_POLL_S, CONFIRM_SAMPLES, CONFIRM_TIMEOUT_S, DIRECTIONS, FRESH_S,
+    ACTIONS, BUSY, CANCELLED, CONFIRMED, CONFIRM_POLL_S, CONFIRM_TIMEOUT_S, DIRECTIONS, FRESH_S,
     JOIN_TIMEOUT_S, LIMIT, MSG_ACCEPTED, MSG_AUTH, MSG_BUSY, MSG_CANCELLED, MSG_CONFIRMED, MSG_CONNECTING,
     MSG_INVALID, MSG_LIMIT, MSG_OFFLINE, MSG_READY, MSG_REJECTED, MSG_STOPPED, MSG_STOP_UNSUPPORTED, MSG_UNKNOWN,
-    POLL_S, REJECTED, REQUEST_WAIT_S, STEP, STOP, STOP_SAMPLES, TOLERANCE, TRACK, UNAVAILABLE, UNKNOWN,
+    REJECTED, REQUEST_WAIT_S, STOP, STOP_SAMPLES, TOLERANCE, TRACK, UNAVAILABLE, UNKNOWN,
 )
+from .config import MotionConfig
 from .isapi import CameraError, Position, RejectedError
 from tools.head_tracking import FAILED, MANUAL_OVERRIDE, STOPPED, STALE, MSG_DRIFT
 
@@ -54,20 +55,21 @@ def clamp(value, lower, upper):
     return min(upper, max(lower, value))
 
 
-def goal_for(position, capabilities, action, target=None):
+def goal_for(position, capabilities, action, target=None, motion=MotionConfig()):
     if not capabilities.contains(position):
         raise ValueError()
     current = position.values()
     desired = list(current)
+    steps = motion.tracking_step if action == TRACK else motion.manual_step
     if action == TRACK:
         if target is None or len(target) != 2 or any(type(item) is not int for item in target):
             raise ValueError()
         desired[:2] = target
     else:
         axis, direction = DIRECTIONS[action]
-        desired[axis] += direction * STEP[axis]
+        desired[axis] += direction * steps[axis]
     return Position(*(clamp(clamp(value, old - step, old + step), low, high)
-                      for value, old, step, (low, high) in zip(desired, current, STEP, capabilities.ranges)))
+                      for value, old, step, (low, high) in zip(desired, current, steps, capabilities.ranges)))
 
 
 def matches(actual, desired):
@@ -77,8 +79,9 @@ def matches(actual, desired):
 class PTZController:
     """Единственный поток выполняет ISAPI; стоп отменяет очередь и ожидание цели."""
 
-    def __init__(self, client, gate):
+    def __init__(self, client, gate, motion=MotionConfig()):
         self.client, self.gate = client, gate
+        self.motion = motion
         self.condition = Condition()
         self.closed = Event()
         self.capabilities = None
@@ -213,8 +216,13 @@ class PTZController:
         return self.closed.is_set() or operation.cancelled.is_set() or self.gate.blocked.is_set()
 
     def _confirm(self, operation, goal=None):
-        deadline, count, anchor = monotonic() + CONFIRM_TIMEOUT_S, 0, None
-        required = STOP_SAMPLES if goal is None else CONFIRM_SAMPLES
+        if goal is None:
+            timeout, interval, required = CONFIRM_TIMEOUT_S, CONFIRM_POLL_S, STOP_SAMPLES
+        else:
+            timeout, required = self.motion.confirm_timeout_s, self.motion.confirm_samples
+            interval = (self.motion.tracking_confirm_poll_s if operation.action == TRACK
+                        else self.motion.manual_confirm_poll_s)
+        deadline, count, anchor = monotonic() + timeout, 0, None
         while monotonic() < deadline:
             if self._cancelled(operation):
                 return Result(CANCELLED, MSG_CANCELLED)
@@ -228,7 +236,7 @@ class PTZController:
                 count, anchor = 0, position
             if count >= required and monotonic() <= deadline:
                 return Result(CONFIRMED, MSG_STOPPED if goal is None else MSG_CONFIRMED, position)
-            operation.cancelled.wait(CONFIRM_POLL_S)
+            operation.cancelled.wait(min(interval, max(0, deadline - monotonic())))
         return Result(UNKNOWN, MSG_UNKNOWN)
 
     def _execute(self, operation):
@@ -254,7 +262,7 @@ class PTZController:
                         return Result(UNKNOWN, MSG_DRIFT)
                     if monotonic() >= operation.deadline:
                         return Result(STALE, MSG_CANCELLED)
-            goal = goal_for(current, self.capabilities, operation.action, operation.target)
+            goal = goal_for(current, self.capabilities, operation.action, operation.target, self.motion)
             if goal == current:
                 return Result(LIMIT, MSG_LIMIT, current)
             if self._cancelled(operation):
@@ -276,9 +284,16 @@ class PTZController:
             return Result(UNKNOWN, MSG_UNKNOWN) if sent else Result(UNAVAILABLE, self.status)
 
     def _run(self):
+        next_refresh = monotonic()
         try:
             while not self.closed.is_set():
                 with self.condition:
+                    if self.closed.is_set():
+                        break
+                    remaining = next_refresh - monotonic()
+                    if self.pending is None and remaining > 0:
+                        self.condition.wait(remaining)
+                        continue
                     operation = self.pending
                     self.pending = None
                     self.active = operation
@@ -293,15 +308,14 @@ class PTZController:
                                 self._disarm(FAILED)
                         self.active = None
                         operation.finish(result)
+                    next_refresh = monotonic() + self.motion.idle_poll_s
                     continue
                 if not self.gate.blocked.is_set():
                     try:
                         self._refresh()
                     except CameraError:
                         self._failed()
-                with self.condition:
-                    if self.pending is None and not self.closed.is_set():
-                        self.condition.wait(POLL_S)
+                next_refresh = monotonic() + self.motion.idle_poll_s
         finally:
             self.client.close()
 

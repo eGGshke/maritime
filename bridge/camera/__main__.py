@@ -21,7 +21,7 @@ from . import (
     LOG_VIDEO_TYPE_CONFLICT, LOG_TRACKING_IPC, MAIN_MODULE,
     MSG_DISABLED, NODE_NAME, NS_PER_S, STATE_INTERVAL_S, STATE_TOPIC,
 )
-from .config import AuthGate, CameraConfig
+from .config import AuthGate, CameraConfig, MotionConfig
 from .controller import PTZController
 from .isapi import ISAPIClient
 from .video import VideoSource
@@ -32,6 +32,7 @@ class CameraNode(Node):
         super().__init__(NODE_NAME)
         self.config, self.gate = config, AuthGate()
         self.controller = self.video = self.image_pub = self.tracking_endpoint = None
+        self.disabled_status = MSG_DISABLED
         self.auth_reported = self.external_reported = False
         self.discover_at = monotonic() + DISCOVERY_S
         self.image_group = MutuallyExclusiveCallbackGroup()
@@ -41,17 +42,24 @@ class CameraNode(Node):
         if config is None:
             self.get_logger().warning(LOG_CAMERA_CONFIG)
             return
-        self.controller = PTZController(ISAPIClient(config, self.gate), self.gate)
         self.video = VideoSource(config, self.gate)
-        self.controller.start()
-        path = os.environ.get(ENV_CAMERA_SOCKET)
-        if path:
-            try:
-                self.tracking_endpoint = TrackingEndpoint(self.controller, path)
-            except (OSError, IPCError):
-                self.get_logger().warning(LOG_TRACKING_IPC)
+        try:
+            motion = MotionConfig.from_env()
+        except ValueError as error:
+            self.disabled_status = str(error)
+            self.get_logger().error(self.disabled_status)
+        else:
+            self.controller = PTZController(ISAPIClient(config, self.gate), self.gate, motion)
+            self.controller.start()
+            path = os.environ.get(ENV_CAMERA_SOCKET)
+            if path:
+                try:
+                    self.tracking_endpoint = TrackingEndpoint(self.controller, path)
+                except (OSError, IPCError):
+                    self.get_logger().warning(LOG_TRACKING_IPC)
+            self.control = self.create_service(CameraControl, CONTROL_SERVICE, self._control,
+                                               callback_group=self.service_group)
         self.video.start()
-        self.control = self.create_service(CameraControl, CONTROL_SERVICE, self._control, callback_group=self.service_group)
         self.discovery = self.create_timer(DISCOVERY_INTERVAL_S, self._discover, callback_group=self.image_group)
         self.image_timer = self.create_timer(FRAME_INTERVAL_S, self._publish_image, callback_group=self.image_group)
 
@@ -93,7 +101,7 @@ class CameraNode(Node):
     def _publish_state(self):
         message = CameraState()
         if self.controller is None:
-            message.status = MSG_DISABLED
+            message.status = self.disabled_status
         else:
             state = self.controller.snapshot()
             message.control_available, message.busy, message.stop_available = state.available, state.busy, state.stop_available
@@ -101,9 +109,9 @@ class CameraNode(Node):
             if state.position is not None:
                 message.position_valid = True
                 message.azimuth, message.elevation, message.absolute_zoom = state.position.values()
-            if self.gate.blocked.is_set() and not self.auth_reported:
-                self.get_logger().error(LOG_CAMERA_AUTH)
-                self.auth_reported = True
+        if self.gate.blocked.is_set() and not self.auth_reported:
+            self.get_logger().error(LOG_CAMERA_AUTH)
+            self.auth_reported = True
         self.state_pub.publish(message)
 
     def _control(self, request, response):

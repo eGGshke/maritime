@@ -1,13 +1,14 @@
 """P005: имитация ISAPI и кадров без доступа к камере."""
 
+from dataclasses import replace
 from io import BytesIO
 from threading import Event, Thread
 from time import monotonic
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 from xml.etree import ElementTree as ET
 
-from bridge.camera.config import AuthGate, CameraConfig
+from bridge.camera.config import AuthGate, CameraConfig, MotionConfig
 from bridge.camera.controller import PTZController, goal_for
 from bridge.camera.isapi import (AuthorizationError, CameraError, Capabilities, ISAPIClient, Position, RejectedError,
                                  confirm_response, parse_capabilities, parse_status)
@@ -32,6 +33,23 @@ MODEL_CAPS = Capabilities(((0, 3550), (0, 900), (10, 40)), True)
 TEST_CONFIG = CameraConfig("192.0.2.64", "test-user", "special:@/password")
 TEST_ENV = {"CAM_IP": "192.0.2.64", "CAM_USER": "user", "CAM_PASSWORD": "password"}
 WAIT = 2
+FAST_MOTION = MotionConfig(idle_poll_s=0.01, manual_confirm_poll_s=0.01, tracking_confirm_poll_s=0.01,
+                           confirm_timeout_s=0.3)
+MOTION_ENV = {
+    "CAM_PTZ_MANUAL_PAN_STEP_DEG": "3.5", "CAM_PTZ_MANUAL_TILT_STEP_DEG": "2", "CAM_PTZ_MANUAL_ZOOM_STEP": "0.3",
+    "CAM_PTZ_TRACK_PAN_STEP_DEG": "15", "CAM_PTZ_TRACK_TILT_STEP_DEG": "8",
+    "CAM_PTZ_IDLE_POLL_S": "0.7", "CAM_PTZ_MANUAL_CONFIRM_POLL_S": "0.3", "CAM_PTZ_TRACK_CONFIRM_POLL_S": "0.05",
+    "CAM_PTZ_CONFIRM_TIMEOUT_S": "3", "CAM_PTZ_CONFIRM_SAMPLES": "3",
+}
+INVALID_MOTION_ENV = (
+    {"CAM_PTZ_TRACK_PAN_STEP_DEG": "20.1"}, {"CAM_PTZ_TRACK_TILT_STEP_DEG": "0"},
+    {"CAM_PTZ_MANUAL_PAN_STEP_DEG": "0.2"}, {"CAM_PTZ_MANUAL_TILT_STEP_DEG": "1.25"},
+    {"CAM_PTZ_MANUAL_ZOOM_STEP": "NaN"}, {"CAM_PTZ_IDLE_POLL_S": "inf"},
+    {"CAM_PTZ_TRACK_CONFIRM_POLL_S": "0"}, {"CAM_PTZ_MANUAL_CONFIRM_POLL_S": "0.8"},
+    {"CAM_PTZ_CONFIRM_TIMEOUT_S": "0.1"}, {"CAM_PTZ_CONFIRM_TIMEOUT_S": "5"},
+    {"CAM_PTZ_CONFIRM_SAMPLES": "1"}, {"CAM_PTZ_CONFIRM_SAMPLES": "2.5"},
+    {"CAM_PTZ_CONFIRM_TIMEOUT_S": "1", "CAM_PTZ_CONFIRM_SAMPLES": "5", "CAM_PTZ_MANUAL_CONFIRM_POLL_S": "0.5"},
+)
 
 
 class FakeISAPI:
@@ -39,6 +57,7 @@ class FakeISAPI:
         self.position = START_POSITION
         self.moves = []
         self.stops = 0
+        self.status_reads = 0
         self.apply_motion = move
         self.sent = Event()
 
@@ -46,6 +65,7 @@ class FakeISAPI:
         return MODEL_CAPS
 
     def status(self):
+        self.status_reads += 1
         return self.position
 
     def move(self, position):
@@ -86,9 +106,22 @@ class CameraContractTest(unittest.TestCase):
             self.assertEqual(goal_for(START_POSITION, MODEL_CAPS, action), expected)
         self.assertEqual(goal_for(Position(3545, 800, 40), MODEL_CAPS, "right"), Position(3550, 800, 40))
         self.assertEqual(goal_for(Position(2, 0, 10), MODEL_CAPS, "left"), Position(0, 0, 10))
-        self.assertEqual(goal_for(START_POSITION, MODEL_CAPS, "track", (5000, -100)), Position(2730, 67, 10))
+        self.assertEqual(goal_for(START_POSITION, MODEL_CAPS, "track", (5000, -100)), Position(2780, 17, 10))
         with self.assertRaises(ValueError):
             goal_for(Position(3600, 117, 10), MODEL_CAPS, "left")
+
+    def test_motion_settings_and_default_dynamics(self):
+        defaults = MotionConfig.from_env({})
+        self.assertEqual(defaults, MotionConfig((50, 50, 2), (100, 100, 0), 0.5, 0.25, 0.1, 4.0, 2))
+        config = MotionConfig.from_env(MOTION_ENV)
+        self.assertEqual(config, MotionConfig((35, 20, 3), (150, 80, 0), 0.7, 0.3, 0.05, 3.0, 3))
+        self.assertEqual(goal_for(START_POSITION, MODEL_CAPS, "right", motion=config), Position(2715, 117, 10))
+        self.assertEqual(goal_for(START_POSITION, MODEL_CAPS, "up", motion=config), Position(2680, 137, 10))
+        self.assertEqual(goal_for(START_POSITION, MODEL_CAPS, "zoom_in", motion=config), Position(2680, 117, 13))
+        self.assertEqual(goal_for(START_POSITION, MODEL_CAPS, "track", (5000, -100), config), Position(2830, 37, 10))
+        for settings in INVALID_MOTION_ENV:
+            with self.subTest(settings=settings), self.assertRaises(ValueError):
+                MotionConfig.from_env(settings)
 
     def test_ack_requires_xml_success_not_http_success(self):
         confirm_response(RESPONSE_OK)
@@ -148,11 +181,8 @@ class CameraContractTest(unittest.TestCase):
 
 
 class ControllerTest(unittest.TestCase):
-    def controller(self, client):
-        patches = patch.multiple("bridge.camera.controller", POLL_S=0.01, CONFIRM_POLL_S=0.01, CONFIRM_TIMEOUT_S=0.3)
-        patches.start()
-        self.addCleanup(patches.stop)
-        control = PTZController(client, AuthGate())
+    def controller(self, client, motion=FAST_MOTION):
+        control = PTZController(client, AuthGate(), motion)
         control.start()
         self.addCleanup(control.close)
         deadline = monotonic() + WAIT
@@ -216,7 +246,22 @@ class ControllerTest(unittest.TestCase):
         self.assertTrue(control.manual("left").success)
         thread.join(WAIT)
         self.assertEqual(results[0].code, "cancelled")
-        self.assertEqual(client.moves, [Position(2730, 117, 10), Position(2630, 117, 10)])
+        self.assertEqual(client.moves, [Position(2780, 117, 10), Position(2630, 117, 10)])
+
+    def test_tracking_confirms_each_larger_step_and_does_not_poll_immediately(self):
+        client = FakeISAPI()
+        control = self.controller(client, replace(FAST_MOTION, idle_poll_s=1, confirm_samples=3))
+        initial_reads = client.status_reads
+        lease, _ = control.arm_tracking()
+        for expected in (Position(2780, 117, 10), Position(2880, 117, 10)):
+            result = control.track(2880, 117, lease, monotonic() + 0.5)
+            self.assertTrue(result.success)
+            self.assertEqual(result.position, expected)
+        self.assertEqual(client.moves, [Position(2780, 117, 10), Position(2880, 117, 10)])
+        # Один свежий GET перед PUT и три подтверждения на шаг. Нет лишнего GET между шагами.
+        self.assertEqual(client.status_reads, initial_reads + 8)
+        Event().wait(0.05)
+        self.assertEqual(client.status_reads, initial_reads + 8)
 
 
 class VideoTest(unittest.TestCase):

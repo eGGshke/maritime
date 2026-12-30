@@ -11,6 +11,15 @@ def clamp(value, lower, upper):
     return min(upper, max(lower, value))
 
 
+def soften(delta, dead_zone, blend):
+    if abs(delta) <= dead_zone:
+        return 0.0
+    if blend == 0 or dead_zone == 0:
+        return delta
+    weight = min(1.0, (abs(delta) - dead_zone) / blend)
+    return delta * weight * weight * (3 - 2 * weight)
+
+
 class Calibration:
     def __init__(self, config, head, position, ranges, clock):
         self.config, self.head, self.position, self.ranges, self.clock = config, head, tuple(position), ranges, clock
@@ -26,9 +35,7 @@ class Calibration:
         alpha = 1 if config.smoothing == 0 else 1 - exp(-max(0, now - self.updated) / config.smoothing)
         self.updated = now
         for axis, (delta, gain) in enumerate(zip(deltas, (config.yaw_gain, config.pitch_gain))):
-            value = self.position[axis]
-            if abs(delta) > config.dead_zone:
-                value += delta * gain * NATIVE_SCALE
+            value = self.position[axis] + soften(delta, config.dead_zone, config.dead_zone_blend) * gain * NATIVE_SCALE
             value = clamp(value, *self.ranges[axis])
             self.filtered[axis] += alpha * (value - self.filtered[axis])
         return tuple(round(value) for value in self.filtered)
