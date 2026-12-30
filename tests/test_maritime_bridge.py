@@ -159,6 +159,19 @@ class RouterTest(unittest.TestCase):
 
 
 class LayoutTest(unittest.TestCase):
+    def test_camera_tab_is_only_ui(self):
+        for path in LAYOUT_FILES:
+            with self.subTest(path=path):
+                layout = json.loads(path.read_text())
+                configs = layout["configById"]
+                tab, = [item for item in configs[layout["layout"]]["tabs"] if item["title"] == "Камера"]
+                image, ptz = tab["layout"]["first"], tab["layout"]["second"]
+                self.assertEqual(image, "Image!maritimeCamera")
+                self.assertEqual(ptz, "maritime.actuators.CameraPTZ!cameraPtz")
+                self.assertEqual(configs[image]["imageMode"]["imageTopic"], "/bekt/camera/image_raw/compressed")
+                self.assertNotIn("serviceName", configs[ptz])
+                self.assertNotIn("requestPayload", configs[ptz])
+
     def test_check_tab_has_both_sources_and_fixed_diagnostic_requests(self):
         for path in LAYOUT_FILES:
             with self.subTest(path=path):

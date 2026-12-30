@@ -34,7 +34,7 @@ const pulse = () => { for (const callback of intervals.values()) callback(); };
 const actions = () => calls.map(call => call.action).join(",");
 
 async function run() {
-  assert(panels.size === 2, "both panels registered");
+  assert(panels.size === 3, "rudder, servo and camera panels registered");
   for (const [name, target] of [["Rudder", "rudder"], ["Servo", "servo"]]) {
     calls.length = 0;
     const panelElement = new Element();
@@ -82,6 +82,26 @@ async function run() {
     assert(actions() === "right,center", "unmount centers even with outstanding response");
     assert(intervals.size === 0, "no timers after unmount");
   }
+  const panelElement = new Element();
+  const transport = [];
+  const context = { panelElement, callService: (...args) => transport.push(args),
+    advertise: (...args) => transport.push(args), publish: (...args) => transport.push(args) };
+  const cleanup = panels.get("CameraPTZ").initPanel(context);
+  const root = panelElement.children[0];
+  const controls = [...root.children[0].children, ...root.children[1].children];
+  assert(controls.length === 7, "four directions, stop and two zoom controls");
+  assert(controls.map(button => button.textContent).join("|") ===
+    "↑ Вверх|← Влево|Стоп|Вправо →|↓ Вниз|Зум −|Зум +", "PTZ labels");
+  for (const button of controls) {
+    assert(button.disabled === true, "PTZ placeholder is disabled");
+    button.emit("pointerdown", pointer);
+    button.emit("pointerup", pointer);
+    button.emit("click", pointer);
+  }
+  cleanup();
+  await flush();
+  assert(root.removed, "camera panel cleaned up");
+  assert(transport.length === 0 && intervals.size === 0 && timeouts.size === 0, "camera panel never invokes transport or timers");
 }
 run().then(() => {
   if (typeof print === "function") print("Actuator panel: OK");

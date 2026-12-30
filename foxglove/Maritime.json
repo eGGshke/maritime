@@ -916,6 +916,15 @@
           }
         },
         {
+          "title": "Камера",
+          "layout": {
+            "direction": "row",
+            "first": "Image!maritimeCamera",
+            "second": "maritime.actuators.CameraPTZ!cameraPtz",
+            "splitPercentage": 65
+          }
+        },
+        {
           "title": "ROS 2 · 8768",
           "layout": {
             "direction": "column",
@@ -1258,6 +1267,15 @@
     },
     "maritime.actuators.Servo!ros2Servo": {
       "foxglovePanelTitle": "Сервопривод"
+    },
+    "Image!maritimeCamera": {
+      "imageMode": {
+        "imageTopic": "/bekt/camera/image_raw/compressed"
+      },
+      "foxglovePanelTitle": "Видео камеры"
+    },
+    "maritime.actuators.CameraPTZ!cameraPtz": {
+      "foxglovePanelTitle": "Управление камерой · PTZ"
     }
   },
   "globalVariables": {},

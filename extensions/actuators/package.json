@@ -2,7 +2,7 @@
   "name": "actuators",
   "publisher": "maritime",
   "displayName": "maritime.actuators",
-  "version": "0.1.0",
-  "description": "Momentary rudder and servo controls for Maritime",
+  "version": "0.2.0",
+  "description": "Momentary rudder and servo controls and camera PTZ panel for Maritime",
   "main": "index.js"
 }

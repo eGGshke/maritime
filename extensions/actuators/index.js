@@ -14,6 +14,17 @@ const LABEL = {
   unknown: "Результат неизвестен. Проверьте PWM; сработает таймер удержания, если мост доступен.",
   rejected: "Команда отклонена", releasing: "Запрос центрирования…",
 };
+const CAMERA_PANEL = "CameraPTZ";
+const CAMERA_TITLE = "Управление камерой · PTZ";
+const CAMERA_STATUS = "Управление камерой пока не подключено";
+const CAMERA_DPAD = [
+  { label: "↑ Вверх", area: "up" },
+  { label: "← Влево", area: "left" },
+  { label: "Стоп", area: "stop" },
+  { label: "Вправо →", area: "right" },
+  { label: "↓ Вниз", area: "down" },
+];
+const CAMERA_ZOOM = [{ label: "Зум −" }, { label: "Зум +" }];
 
 function initPanel(context, target) {
   const root = document.createElement("div");
@@ -170,6 +181,41 @@ function initPanel(context, target) {
   };
 }
 
+function initCameraPanel(context) {
+  const root = document.createElement("div");
+  Object.assign(root.style, { padding: "12px", display: "grid", gap: "14px", height: "100%",
+    boxSizing: "border-box", alignContent: "center", fontFamily: "inherit", overflow: "auto" });
+  const status = document.createElement("div");
+  status.setAttribute("role", "status");
+  status.textContent = CAMERA_STATUS;
+  const directions = document.createElement("div");
+  Object.assign(directions.style, { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    gridTemplateAreas: '". up ." "left stop right" ". down ."', gap: "8px" });
+  const zoom = document.createElement("div");
+  Object.assign(zoom.style, { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" });
+
+  function makeCameraButton(config) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = config.label;
+    // Пока нет контракта PTZ: кнопки не регистрируют обработчики и не обращаются к транспорту.
+    button.disabled = true;
+    Object.assign(button.style, { font: "inherit", fontWeight: "600", minHeight: "54px", padding: "6px",
+      overflowWrap: "anywhere", borderRadius: "6px", border: "1px solid currentColor", opacity: "0.6",
+      cursor: "not-allowed", color: "inherit", background: "transparent" });
+    if (config.area) button.style.gridArea = config.area;
+    return button;
+  }
+
+  directions.append(...CAMERA_DPAD.map(makeCameraButton));
+  zoom.append(...CAMERA_ZOOM.map(makeCameraButton));
+  root.append(directions, zoom, status);
+  context.panelElement.append(root);
+  context.setDefaultPanelTitle?.(CAMERA_TITLE);
+  return () => root.remove();
+}
+
 exports.activate = context => {
   for (const target of TARGETS) context.registerPanel({ name: target.name, initPanel: panel => initPanel(panel, target) });
+  context.registerPanel({ name: CAMERA_PANEL, initPanel: initCameraPanel });
 };
