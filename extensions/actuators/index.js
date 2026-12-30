@@ -215,7 +215,10 @@ function initCameraPanel(context) {
   return () => root.remove();
 }
 
-exports.activate = context => {
-  for (const target of TARGETS) context.registerPanel({ name: target.name, initPanel: panel => initPanel(panel, target) });
-  context.registerPanel({ name: CAMERA_PANEL, initPanel: initCameraPanel });
+// Foxglove передаёт объект module, но не гарантирует отдельную переменную exports.
+module.exports = {
+  activate(context) {
+    for (const target of TARGETS) context.registerPanel({ name: target.name, initPanel: panel => initPanel(panel, target) });
+    context.registerPanel({ name: CAMERA_PANEL, initPanel: initCameraPanel });
+  },
 };

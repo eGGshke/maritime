@@ -21,9 +21,12 @@ Object.assign(globalThis, { window: windowMock, document: documentMock,
   setInterval: timer(intervals), clearInterval: id => intervals.delete(id),
   setTimeout: timer(timeouts), clearTimeout: id => timeouts.delete(id) });
 Object.defineProperty(globalThis, "crypto", { configurable: true, value: { getRandomValues: output => output.fill(++token) } });
-let extension;
-if (typeof require === "function") extension = require("../extensions/actuators/index.js");
-else { globalThis.exports = {}; load("extensions/actuators/index.js"); extension = globalThis.exports; }
+// Загрузчик Foxglove предоставляет module и require, но не exports.
+const extensionPath = "extensions/actuators/index.js";
+const source = typeof require === "function" ? require("node:fs").readFileSync(extensionPath, "utf8") : readFile(extensionPath);
+const hostModule = { exports: {} };
+Function("module", "require", "exports", source)(hostModule, undefined, undefined);
+const extension = hostModule.exports;
 const panels = new Map();
 extension.activate({ registerPanel: panel => panels.set(panel.name, panel) });
 const calls = [];
