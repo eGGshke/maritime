@@ -13,6 +13,13 @@ from . import (
     ENV_PASSWORD, ENV_TRACK_CONFIRM_POLL, ENV_TRACK_PAN_STEP, ENV_TRACK_TILT_STEP, ENV_USER, HTTP_URL,
     IDLE_POLL_RANGE, MSG_CONFIRM_CONFIG, MSG_MOTION_CONFIG, NATIVE_SCALE, POLL_S, RTSP_URL, STEP,
     TRACK_CONFIRM_POLL_S, TRACK_STEP, ZOOM_STEP_RANGE,
+    ABSOLUTE, CONTINUOUS, ENV_PTZ_MODE, ENV_MOMENTARY_VERIFIED, ENV_PAN_MAX_SPEED, ENV_TILT_MAX_SPEED,
+    ENV_ACCELERATION, ENV_DECELERATION, ENV_POSITION_KP, ENV_CONTROL_HZ, ENV_PULSE_MS, ENV_POSITION_TOLERANCE,
+    ENV_PAN_DIRECTION, ENV_TILT_DIRECTION, ENV_MIN_SPEED, MAX_PULSE_MS, MIN_PULSE_MS, MS_PER_S,
+    MSG_VELOCITY_CONFIG, POSITIVE_DIRECTION, NEGATIVE_DIRECTION, VERIFIED_VALUES, VELOCITY_SPEED,
+    VELOCITY_MIN_SPEED, VELOCITY_ACCELERATION, VELOCITY_DECELERATION, VELOCITY_KP, VELOCITY_HZ,
+    VELOCITY_PULSE_MS, VELOCITY_TOLERANCE_DEG, VELOCITY_SPEED_RANGE, VELOCITY_RAMP_RANGE, VELOCITY_KP_RANGE,
+    VELOCITY_HZ_RANGE, VELOCITY_TOLERANCE_RANGE,
 )
 
 
@@ -62,6 +69,51 @@ def read_step(env, key, default, limits):
     raise ValueError(MSG_MOTION_CONFIG.format(key))
 
 
+def read_choice(env, key, default, choices):
+    value = env.get(key, default)
+    if value not in choices:
+        raise ValueError(MSG_MOTION_CONFIG.format(key))
+    return value
+
+
+@dataclass(frozen=True)
+class VelocityConfig:
+    mode: str = ABSOLUTE
+    verified: bool = False
+    max_speed: tuple[int, int] = VELOCITY_SPEED
+    min_speed: int = VELOCITY_MIN_SPEED
+    acceleration: float = VELOCITY_ACCELERATION
+    deceleration: float = VELOCITY_DECELERATION
+    kp: float = VELOCITY_KP
+    hz: float = VELOCITY_HZ
+    pulse_ms: int = VELOCITY_PULSE_MS
+    tolerance_deg: float = VELOCITY_TOLERANCE_DEG
+    directions: tuple[int, int] = (POSITIVE_DIRECTION, POSITIVE_DIRECTION)
+
+    @classmethod
+    def from_env(cls, env):
+        config = cls(
+            mode=read_choice(env, ENV_PTZ_MODE, ABSOLUTE, (ABSOLUTE, CONTINUOUS)),
+            verified=read_choice(env, ENV_MOMENTARY_VERIFIED, VERIFIED_VALUES[0], VERIFIED_VALUES) == VERIFIED_VALUES[1],
+            max_speed=(read_number(env, ENV_PAN_MAX_SPEED, VELOCITY_SPEED[0], VELOCITY_SPEED_RANGE, int),
+                       read_number(env, ENV_TILT_MAX_SPEED, VELOCITY_SPEED[1], VELOCITY_SPEED_RANGE, int)),
+            min_speed=read_number(env, ENV_MIN_SPEED, VELOCITY_MIN_SPEED, VELOCITY_SPEED_RANGE, int),
+            acceleration=read_number(env, ENV_ACCELERATION, VELOCITY_ACCELERATION, VELOCITY_RAMP_RANGE),
+            deceleration=read_number(env, ENV_DECELERATION, VELOCITY_DECELERATION, VELOCITY_RAMP_RANGE),
+            kp=read_number(env, ENV_POSITION_KP, VELOCITY_KP, VELOCITY_KP_RANGE),
+            hz=read_number(env, ENV_CONTROL_HZ, VELOCITY_HZ, VELOCITY_HZ_RANGE),
+            pulse_ms=read_number(env, ENV_PULSE_MS, VELOCITY_PULSE_MS, (MIN_PULSE_MS, MAX_PULSE_MS), int),
+            tolerance_deg=read_number(env, ENV_POSITION_TOLERANCE, VELOCITY_TOLERANCE_DEG, VELOCITY_TOLERANCE_RANGE),
+            directions=tuple(read_number(env, key, POSITIVE_DIRECTION, (NEGATIVE_DIRECTION, POSITIVE_DIRECTION), int)
+                             for key in (ENV_PAN_DIRECTION, ENV_TILT_DIRECTION)),
+        )
+        if 0 in config.directions:
+            raise ValueError(MSG_MOTION_CONFIG.format(ENV_PAN_DIRECTION if config.directions[0] == 0 else ENV_TILT_DIRECTION))
+        if config.pulse_ms <= MS_PER_S / config.hz or config.min_speed > min(config.max_speed):
+            raise ValueError(MSG_VELOCITY_CONFIG)
+        return config
+
+
 @dataclass(frozen=True)
 class MotionConfig:
     manual_step: tuple[int, int, int] = STEP
@@ -71,6 +123,7 @@ class MotionConfig:
     tracking_confirm_poll_s: float = TRACK_CONFIRM_POLL_S
     confirm_timeout_s: float = CONFIRM_TIMEOUT_S
     confirm_samples: int = CONFIRM_SAMPLES
+    velocity: VelocityConfig = field(default_factory=VelocityConfig)
 
     @classmethod
     def from_env(cls, env=None):
@@ -86,6 +139,7 @@ class MotionConfig:
             tracking_confirm_poll_s=read_number(env, ENV_TRACK_CONFIRM_POLL, TRACK_CONFIRM_POLL_S, CONFIRM_POLL_RANGE),
             confirm_timeout_s=read_number(env, ENV_CONFIRM_TIMEOUT, CONFIRM_TIMEOUT_S, CONFIRM_TIMEOUT_RANGE),
             confirm_samples=read_number(env, ENV_CONFIRM_SAMPLES, CONFIRM_SAMPLES, CONFIRM_SAMPLES_RANGE, int),
+            velocity=VelocityConfig.from_env(env),
         )
         if config.confirm_timeout_s <= (config.confirm_samples - 1) * max(config.manual_confirm_poll_s,
                                                                            config.tracking_confirm_poll_s):

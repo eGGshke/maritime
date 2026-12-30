@@ -1,6 +1,7 @@
 """Доступ к единственному PTZController без ISAPI и учётных данных."""
 from tools.head_tracking import (
-    ACTION, ACTIVE, ARM, AVAILABLE, BUSY, CAMERA_SOCKET, CODE, DEADLINE, LEASE, POSITION, RANGES, REASON,
+    ACTION, ACTIVE, ARM, AVAILABLE, BUSY, CAMERA_SOCKET, CODE, CONTROL_HZ, DEADLINE, LEASE, MOTION_MODE,
+    POSITION, PULSE_MS, RANGES, REASON,
     RELEASE, STATUS, TARGET, TRACK,
 )
 from tools.head_tracking.ipc import Server
@@ -21,7 +22,9 @@ class TrackingEndpoint:
         action, lease = request.get(ACTION), request.get(LEASE)
         if action == ARM:
             lease, state = self.controller.arm_tracking()
-            return {LEASE: lease, **state_payload(state)}
+            velocity = self.controller.motion.velocity
+            return {LEASE: lease, **state_payload(state), MOTION_MODE: velocity.mode, CONTROL_HZ: velocity.hz,
+                    PULSE_MS: velocity.pulse_ms}
         if action == STATUS:
             state, active, reason = self.controller.tracking_state(lease)
             return {ACTIVE: active, REASON: reason, **state_payload(state)}

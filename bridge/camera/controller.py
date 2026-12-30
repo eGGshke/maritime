@@ -5,13 +5,16 @@ from threading import Condition, Event, Thread
 from time import monotonic
 
 from . import (
-    ACTIONS, BUSY, CANCELLED, CONFIRMED, CONFIRM_POLL_S, CONFIRM_TIMEOUT_S, DIRECTIONS, FRESH_S,
+    ACTIONS, ACCEPTED, BUSY, CANCELLED, CONFIRMED, CONFIRM_POLL_S, CONFIRM_TIMEOUT_S, CONTINUOUS, DIRECTIONS, FRESH_S,
     JOIN_TIMEOUT_S, LIMIT, MSG_ACCEPTED, MSG_AUTH, MSG_BUSY, MSG_CANCELLED, MSG_CONFIRMED, MSG_CONNECTING,
     MSG_INVALID, MSG_LIMIT, MSG_OFFLINE, MSG_READY, MSG_REJECTED, MSG_STOPPED, MSG_STOP_UNSUPPORTED, MSG_UNKNOWN,
     REJECTED, REQUEST_WAIT_S, STOP, STOP_SAMPLES, TOLERANCE, TRACK, UNAVAILABLE, UNKNOWN,
+    MS_PER_S, NATIVE_SCALE, MSG_VELOCITY_ACCEPTED, MSG_VELOCITY_FAULT, MSG_VELOCITY_PROGRESS, MSG_MOMENTARY_UNVERIFIED,
+    MSG_MOMENTARY_UNSUPPORTED,
 )
 from .config import MotionConfig
 from .isapi import CameraError, Position, RejectedError
+from .velocity import VelocityLoop
 from tools.head_tracking import FAILED, MANUAL_OVERRIDE, STOPPED, STALE, MSG_DRIFT
 
 
@@ -91,13 +94,17 @@ class PTZController:
         self.pending = self.active = None
         self.lease = self.anchor = None
         self.tracking_reason = FAILED
+        self.velocity = VelocityLoop(motion.velocity, motion.confirm_timeout_s)
+        self.velocity_deadline = None
+        self.velocity_fault = False
         self.thread = Thread(target=self._run, daemon=True)
 
     def start(self):
         self.thread.start()
 
     def _fresh(self):
-        return (not self.closed.is_set() and not self.gate.blocked.is_set() and self.capabilities is not None
+        return (not self.closed.is_set() and not self.gate.blocked.is_set() and not self.velocity_fault
+                and self.capabilities is not None
                 and self.position is not None and self.observed_at is not None
                 and monotonic() - self.observed_at <= FRESH_S and self.capabilities.contains(self.position))
 
@@ -106,7 +113,8 @@ class PTZController:
             ready = self._fresh()
             busy = self.active is not None or self.pending is not None
             status = MSG_AUTH if self.gate.blocked.is_set() else self.status
-            return Snapshot(ready, busy, ready or (busy and not self.gate.blocked.is_set()),
+            stop_available = not self.gate.blocked.is_set() and (ready or busy or self.velocity_fault)
+            return Snapshot(ready, busy, stop_available,
                             self.position if ready else None, status, self.capabilities.ranges if ready else None)
 
     def manual(self, action):
@@ -122,12 +130,24 @@ class PTZController:
         if self.pending is not None and self.pending.action == TRACK:
             self.pending.finish(Result(CANCELLED, MSG_CANCELLED))
             self.pending = None
+        self.condition.notify_all()
+
+    def _tracking_blocker(self):
+        if self.motion.velocity.mode == CONTINUOUS:
+            if not self.motion.velocity.verified:
+                return MSG_MOMENTARY_UNVERIFIED
+            if not self.capabilities.stop_supported or not self.capabilities.momentary_supported:
+                return MSG_MOMENTARY_UNSUPPORTED
+        return None
 
     def arm_tracking(self):
         with self.condition:
             state = self.snapshot()
-            if not state.available or state.busy:
+            if not state.available or state.busy or self.velocity_deadline is not None:
                 return None, state
+            blocker = self._tracking_blocker()
+            if blocker:
+                return None, Snapshot(False, state.busy, state.stop_available, state.position, blocker, state.ranges)
             self.lease, self.anchor = token_hex(16), state.position
             self.tracking_reason = None
             return self.lease, state
@@ -161,7 +181,8 @@ class PTZController:
             if self.closed.is_set() or self.gate.blocked.is_set():
                 return Result(UNAVAILABLE, MSG_AUTH if self.gate.blocked.is_set() else MSG_OFFLINE)
             stop = operation.action == STOP
-            if not self._fresh() and not (stop and (self.active or self.pending)):
+            if not self._fresh() and not (stop and (self.active or self.pending or self.velocity_fault
+                                                    or self.velocity_deadline is not None)):
                 return Result(UNAVAILABLE, MSG_OFFLINE)
             existing = (self.active, self.pending)
             if any(item is not None and item.action == STOP for item in existing):
@@ -196,7 +217,11 @@ class PTZController:
                 self.capabilities = capabilities
         current = self._observe()
         with self.condition:
-            if self.anchor is not None and not matches(current, self.anchor):
+            if self.velocity_fault:
+                self.status = MSG_VELOCITY_FAULT
+            elif self.velocity_deadline is not None:
+                self.status = MSG_VELOCITY_ACCEPTED
+            elif self.anchor is not None and not matches(current, self.anchor):
                 self._disarm(FAILED)
                 self.status = MSG_DRIFT
             else:
@@ -239,19 +264,99 @@ class PTZController:
             operation.cancelled.wait(min(interval, max(0, deadline - monotonic())))
         return Result(UNKNOWN, MSG_UNKNOWN)
 
+    def _stop_motion(self, operation):
+        if self._cancelled(operation):
+            return Result(CANCELLED, MSG_CANCELLED)
+        try:
+            if self.capabilities is not None and not self.capabilities.stop_supported:
+                return Result(UNKNOWN, MSG_STOP_UNSUPPORTED)
+            self.client.stop()
+            self._set_status(MSG_ACCEPTED)
+            if self.capabilities is None:
+                capabilities = self.client.capabilities()
+                with self.condition:
+                    self.capabilities = capabilities
+            return self._confirm(operation)
+        except RejectedError:
+            return Result(UNKNOWN, MSG_STOP_UNSUPPORTED)
+        except CameraError:
+            self._failed()
+            return Result(UNKNOWN, MSG_UNKNOWN)
+
+    def _halt_velocity(self, operation):
+        result = self._stop_motion(operation)
+        with self.condition:
+            self.velocity.reset()
+            self.velocity_deadline = None
+            self.velocity_fault = not result.success
+            if self.velocity_fault:
+                self._disarm(FAILED)
+                return Result(UNKNOWN, MSG_VELOCITY_FAULT)
+            if self.lease is not None:
+                self.anchor = result.position
+        return result
+
+    def _velocity_step(self, operation):
+        config = self.motion.velocity
+        try:
+            if self.velocity.last_at is not None:
+                operation.cancelled.wait(max(0, self.velocity.last_at + 1 / config.hz - monotonic()))
+            if self._cancelled(operation):
+                return Result(CANCELLED, MSG_CANCELLED)
+            if monotonic() >= operation.deadline:
+                return Result(STALE, MSG_CANCELLED)
+            current = self._observe()
+            now = monotonic()
+            with self.condition:
+                if self._cancelled(operation) or operation.lease != self.lease:
+                    return Result(CANCELLED, MSG_CANCELLED)
+                if self.velocity_deadline is not None and now >= self.velocity_deadline:
+                    self._disarm(FAILED)
+                    return Result(CANCELLED, MSG_CANCELLED)
+                if self.velocity_deadline is None and (self.anchor is None or not matches(current, self.anchor)):
+                    return Result(UNKNOWN, MSG_DRIFT)
+                if self._tracking_blocker() or not self.velocity.observe(current, now):
+                    return Result(UNKNOWN, MSG_VELOCITY_PROGRESS)
+                speed = self.velocity.plan(current, operation.target, self.capabilities.ranges, now)
+                duration = int(min(config.pulse_ms, max(0, (operation.deadline - now) * MS_PER_S)))
+                if duration <= 0:
+                    return Result(STALE, MSG_CANCELLED)
+                moving = self.velocity_deadline is not None
+                if any(speed):
+                    self.velocity.record(current, speed, now)
+                    # Отмечаем движение до PUT: потерянный ответ не доказывает, что команда не исполнилась.
+                    self.velocity_deadline = now + duration / MS_PER_S
+            if not any(speed):
+                if moving:
+                    result = self._halt_velocity(Operation(STOP))
+                    if not result.success:
+                        return result
+                    current = result.position
+                reached = all(abs(actual - clamp(wanted, *limits)) <= config.tolerance_deg * NATIVE_SCALE
+                              for actual, wanted, limits in zip(current.values(), operation.target, self.capabilities.ranges))
+                return (Result(CONFIRMED, MSG_CONFIRMED, current) if reached
+                        else Result(ACCEPTED, MSG_VELOCITY_ACCEPTED, current))
+            if self._cancelled(operation):
+                return Result(CANCELLED, MSG_CANCELLED)
+            self.client.momentary(*(value * direction for value, direction in zip(speed, config.directions)), duration)
+            return Result(ACCEPTED, MSG_VELOCITY_ACCEPTED, current)
+        except (CameraError, ValueError):
+            self._failed()
+            return Result(UNKNOWN, MSG_UNKNOWN)
+
     def _execute(self, operation):
         if self._cancelled(operation):
             return Result(CANCELLED, MSG_CANCELLED)
+        if operation.action == STOP:
+            if self.velocity_deadline is not None or self.velocity_fault:
+                return self._halt_velocity(operation)
+            return self._stop_motion(operation)
+        if self.velocity_fault:
+            return Result(UNAVAILABLE, MSG_VELOCITY_FAULT)
+        if operation.action == TRACK and self.motion.velocity.mode == CONTINUOUS:
+            return self._velocity_step(operation)
         sent = acknowledged = False
         try:
-            if operation.action == STOP:
-                if self.capabilities is not None and not self.capabilities.stop_supported:
-                    return Result(UNKNOWN, MSG_STOP_UNSUPPORTED)
-                sent = True
-                self.client.stop()
-                acknowledged = True
-                self._set_status(MSG_ACCEPTED)
-                return self._confirm(operation)
             current = self._observe()  # Не используем сохранённое положение как исходную цель.
             if operation.action == TRACK:
                 with self.condition:
@@ -278,7 +383,7 @@ class PTZController:
             if acknowledged or not sent:
                 self._failed()
                 return Result(UNKNOWN, MSG_UNKNOWN) if acknowledged else Result(UNAVAILABLE, self.status)
-            return Result(UNKNOWN, MSG_STOP_UNSUPPORTED) if operation.action == STOP else Result(REJECTED, MSG_REJECTED)
+            return Result(REJECTED, MSG_REJECTED)
         except (CameraError, ValueError):
             self._failed()
             return Result(UNKNOWN, MSG_UNKNOWN) if sent else Result(UNAVAILABLE, self.status)
@@ -290,12 +395,21 @@ class PTZController:
                 with self.condition:
                     if self.closed.is_set():
                         break
-                    remaining = next_refresh - monotonic()
-                    if self.pending is None and remaining > 0:
+                    now = monotonic()
+                    if self.velocity_deadline is not None and now >= self.velocity_deadline and self.lease is not None:
+                        self._disarm(FAILED)
+                    halt = (self.velocity_deadline is not None and self.lease is None
+                            and (self.pending is None or self.pending.action != STOP))
+                    refresh_at = min(next_refresh, self.velocity_deadline) if self.velocity_deadline is not None else next_refresh
+                    remaining = refresh_at - now
+                    if not halt and self.pending is None and remaining > 0:
                         self.condition.wait(remaining)
                         continue
-                    operation = self.pending
-                    self.pending = None
+                    if halt:
+                        operation = Operation(STOP)
+                    else:
+                        operation = self.pending
+                        self.pending = None
                     self.active = operation
                 if operation is not None:
                     result = self._execute(operation)
@@ -304,6 +418,9 @@ class PTZController:
                         if operation.action == TRACK and operation.lease == self.lease:
                             if result.code in (CONFIRMED, LIMIT):
                                 self.anchor = result.position
+                            elif result.code == ACCEPTED:
+                                if self.velocity_deadline is None:
+                                    self.anchor = result.position
                             elif result.code != STALE:
                                 self._disarm(FAILED)
                         self.active = None
@@ -317,6 +434,11 @@ class PTZController:
                         self._failed()
                 next_refresh = monotonic() + self.motion.idle_poll_s
         finally:
+            if self.velocity_deadline is not None:
+                try:
+                    self.client.stop()
+                except CameraError:
+                    pass
             self.client.close()
 
     def close(self):

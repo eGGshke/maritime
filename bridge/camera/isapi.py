@@ -6,7 +6,8 @@ from xml.etree import ElementTree as ET
 from . import (
     ABSOLUTE, ABSOLUTE_HIGH, AUTH_HTTP_CODES, AUTH_XML_CODES, AXES, AZIMUTH, CAPABILITIES, CAP_ROOTS, CONTINUOUS,
     ELEVATION, EMPTY, GET, HTML_PREFIXES, HTML_TAG, IO_TIMEOUT_S, MAX, MAX_TAG, MIN, MIN_TAG, MODEL_RANGES,
-    NOT_CONTINUOUS, OK_CODE, OK_STRING, PAN,
+    NOT_CONTINUOUS, NOT_MOMENTARY, OK_CODE, OK_STRING, PAN, MOMENTARY, MOMENTARY_TAG, DURATION,
+    ISAPI_SPEED_LIMIT, MAX_PULSE_MS,
     PTZ_DATA, PTZ_STATUS, PUT, RANGE_PATHS, SPEED_ZOOM, STATUS, STATUS_CODE, STATUS_STRING, SUB_STATUS, TILT,
     TRUE, XML_ENCODING, XML_HEADERS, XML_MAX_BYTES, XML_NAMESPACE, XML_NAMESPACE_END, XML_NAMESPACE_KEY, XML_VERSION,
     XML_VERSION_KEY, ZOOM,
@@ -39,6 +40,7 @@ class Position:
 class Capabilities:
     ranges: tuple
     stop_supported: bool
+    momentary_supported: bool = True
 
     def contains(self, position):
         return all(low <= value <= high for value, (low, high) in zip(position.values(), self.ranges))
@@ -112,14 +114,17 @@ def parse_capabilities(data):
         if low >= upper:
             raise CameraError()
         ranges.append((low, upper))
-    return Capabilities(tuple(ranges), value(root, NOT_CONTINUOUS).lower() != TRUE)
+    return Capabilities(tuple(ranges), value(root, NOT_CONTINUOUS).lower() != TRUE,
+                        value(root, NOT_MOMENTARY).lower() != TRUE)
 
 
-def xml_data(fields, absolute=False):
+def xml_data(fields, absolute=False, duration=None):
     root = ET.Element(PTZ_DATA, {XML_VERSION_KEY: XML_VERSION, XML_NAMESPACE_KEY: XML_NAMESPACE})
     parent = ET.SubElement(root, ABSOLUTE_HIGH) if absolute else root
     for name, number in fields:
         ET.SubElement(parent, name).text = str(number)
+    if duration is not None:
+        ET.SubElement(ET.SubElement(root, MOMENTARY_TAG), DURATION).text = str(duration)
     return ET.tostring(root, encoding=XML_ENCODING, xml_declaration=True)
 
 
@@ -189,6 +194,13 @@ class ISAPIClient:
 
     def stop(self):
         self._request(PUT, CONTINUOUS, xml_data(((PAN, 0), (TILT, 0), (SPEED_ZOOM, 0))))
+
+    def momentary(self, pan, tilt, duration):
+        if (any(type(speed) is not int or abs(speed) > ISAPI_SPEED_LIMIT for speed in (pan, tilt))
+                or type(duration) is not int or not 1 <= duration <= MAX_PULSE_MS or not (pan or tilt)):
+            raise ValueError()
+        fields = ((PAN, pan), (TILT, tilt), (SPEED_ZOOM, 0))
+        self._request(PUT, MOMENTARY, xml_data(fields, duration=duration))
 
     def close(self):
         self.session.close()

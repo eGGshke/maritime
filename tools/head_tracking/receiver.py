@@ -9,7 +9,7 @@ from time import monotonic
 
 from . import (
     ANGLE_LIMIT, DEAD_ZONE_DEG, DEAD_ZONE_BLEND_DEG, ENV_DEAD_ZONE, ENV_DEAD_ZONE_BLEND, ENV_HOST, ENV_HZ,
-    ENV_PITCH_GAIN, ENV_PORT, ENV_SMOOTHING,
+    ENV_PITCH_GAIN, ENV_PITCH_AXIS, ENV_PITCH_DEAD_ZONE, ENV_PORT, ENV_SMOOTHING, PITCH, ROLL,
     ENV_SOURCE, ENV_TIMEOUT, ENV_YAW_GAIN, MAX_HZ, MSG_INVALID_CONFIG, PACKET_FORMAT, PACKET_SIZE, PITCH_GAIN,
     ENV_MIN_DELTA, MAX_DEAD_ZONE_BLEND_DEG, MAX_GAIN, MAX_SMOOTHING_S, MIN_PORT, MAX_PORT, MIN_DELTA_DEG,
     MAX_MIN_DELTA_DEG, NATIVE_SCALE,
@@ -31,6 +31,8 @@ class Config:
     smoothing: float = SMOOTHING_S
     min_delta_deg: float = MIN_DELTA_DEG
     dead_zone_blend: float = DEAD_ZONE_BLEND_DEG
+    pitch_axis: str = PITCH
+    pitch_dead_zone: float | None = None
 
     def __post_init__(self):
         try:
@@ -42,7 +44,9 @@ class Config:
                     or not 0 < abs(self.yaw_gain) <= MAX_GAIN or not 0 < abs(self.pitch_gain) <= MAX_GAIN
                     or not 0 <= self.smoothing <= MAX_SMOOTHING_S
                     or not MIN_DELTA_DEG <= self.min_delta_deg <= MAX_MIN_DELTA_DEG
-                    or not 0 <= self.dead_zone_blend <= MAX_DEAD_ZONE_BLEND_DEG):
+                    or not 0 <= self.dead_zone_blend <= MAX_DEAD_ZONE_BLEND_DEG
+                    or self.pitch_axis not in (PITCH, ROLL)
+                    or self.pitch_dead_zone is not None and not 0 <= self.pitch_dead_zone <= ANGLE_LIMIT):
                 raise ValueError()
         except ValueError:
             raise ValueError(MSG_INVALID_CONFIG) from None
@@ -55,7 +59,9 @@ class Config:
                        float(env.get(ENV_DEAD_ZONE, DEAD_ZONE_DEG)), float(env.get(ENV_YAW_GAIN, YAW_GAIN)),
                        float(env.get(ENV_PITCH_GAIN, PITCH_GAIN)), float(env.get(ENV_HZ, MAX_HZ)),
                        int(env.get(ENV_TIMEOUT, TIMEOUT_MS)), float(env.get(ENV_SMOOTHING, SMOOTHING_S)),
-                       float(env.get(ENV_MIN_DELTA, MIN_DELTA_DEG)), float(env.get(ENV_DEAD_ZONE_BLEND, DEAD_ZONE_BLEND_DEG)))
+                       float(env.get(ENV_MIN_DELTA, MIN_DELTA_DEG)), float(env.get(ENV_DEAD_ZONE_BLEND, DEAD_ZONE_BLEND_DEG)),
+                       env.get(ENV_PITCH_AXIS, PITCH),
+                       float(env[ENV_PITCH_DEAD_ZONE]) if env.get(ENV_PITCH_DEAD_ZONE) else None)
         except ValueError:
             raise ValueError(MSG_INVALID_CONFIG) from None
 
