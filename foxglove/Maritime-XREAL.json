@@ -19,14 +19,9 @@
           "title": "Движение",
           "layout": {
             "direction": "column",
-            "first": "RawMessages!xrealSpeed",
-            "second": {
-              "direction": "column",
-              "first": "RawMessages!xrealHeading",
-              "second": "RawMessages!xrealBattery",
-              "splitPercentage": 50
-            },
-            "splitPercentage": 33.33
+            "first": "Markdown!xrealMotion",
+            "second": "Markdown!xrealBattery",
+            "splitPercentage": 67
           }
         },
         {
@@ -34,12 +29,7 @@
           "layout": {
             "direction": "column",
             "first": "map!xrealPosition",
-            "second": {
-              "direction": "column",
-              "first": "RawMessages!xrealLatitude",
-              "second": "RawMessages!xrealLongitude",
-              "splitPercentage": 50
-            },
+            "second": "Markdown!xrealCoordinates",
             "splitPercentage": 65
           }
         },
@@ -48,39 +38,23 @@
           "layout": {
             "direction": "column",
             "first": "Indicator!xrealPtzValidity",
-            "second": {
-              "direction": "column",
-              "first": "RawMessages!xrealAzimuth",
-              "second": {
-                "direction": "column",
-                "first": "RawMessages!xrealElevation",
-                "second": "RawMessages!xrealZoom",
-                "splitPercentage": 50
-              },
-              "splitPercentage": 33.33
-            },
+            "second": "Markdown!xrealPtz",
             "splitPercentage": 22
           }
         }
       ]
     },
-    "RawMessages!xrealSpeed": {
-      "topicPath": "/mavlink/VFR_HUD.groundspeed.mul(10).round().div(10)",
-      "defaultExpanded": false,
-      "fontSize": 48,
-      "foxglovePanelTitle": "Скорость относительно земли, м/с"
+    "Markdown!xrealMotion": {
+      "renderMode": "message",
+      "messagePath": "/foxglove_script/xreal_motion.markdown",
+      "fontSize": 24,
+      "foxglovePanelTitle": "Скорость и курс"
     },
-    "RawMessages!xrealHeading": {
-      "topicPath": "/mavlink/VFR_HUD.heading",
-      "defaultExpanded": false,
-      "fontSize": 48,
-      "foxglovePanelTitle": "Курс катера, °"
-    },
-    "RawMessages!xrealBattery": {
-      "topicPath": "/foxglove_script/xreal_battery.remaining_pct",
-      "defaultExpanded": false,
-      "fontSize": 48,
-      "foxglovePanelTitle": "Заряд АКБ, %"
+    "Markdown!xrealBattery": {
+      "renderMode": "message",
+      "messagePath": "/foxglove_script/xreal_battery.markdown",
+      "fontSize": 24,
+      "foxglovePanelTitle": "Заряд АКБ"
     },
     "map!xrealPosition": {
       "layer": "map",
@@ -97,22 +71,16 @@
       },
       "foxglovePanelTitle": "Положение катера"
     },
-    "RawMessages!xrealLatitude": {
-      "topicPath": "/mavlink/GLOBAL_POSITION_INT.latitude_deg.mul(10000000).round().div(10000000)",
-      "defaultExpanded": false,
-      "fontSize": 36,
-      "foxglovePanelTitle": "Широта, °"
-    },
-    "RawMessages!xrealLongitude": {
-      "topicPath": "/mavlink/GLOBAL_POSITION_INT.longitude_deg.mul(10000000).round().div(10000000)",
-      "defaultExpanded": false,
-      "fontSize": 36,
-      "foxglovePanelTitle": "Долгота, °"
+    "Markdown!xrealCoordinates": {
+      "renderMode": "message",
+      "messagePath": "/foxglove_script/xreal_coordinates.markdown",
+      "fontSize": 18,
+      "foxglovePanelTitle": "Координаты"
     },
     "Indicator!xrealPtzValidity": {
       "path": "/foxglove_script/xreal_camera_state.position_valid",
       "style": "background",
-      "fontSize": 24,
+      "fontSize": 20,
       "fallbackColor": "#757575",
       "fallbackLabel": "Нет данных PTZ",
       "rules": [
@@ -120,7 +88,7 @@
           "operator": "=",
           "rawValue": "true",
           "color": "#2e7d32",
-          "label": "Положение достоверно"
+          "label": "PTZ достоверны"
         },
         {
           "operator": "=",
@@ -131,40 +99,40 @@
       ],
       "foxglovePanelTitle": "Достоверность PTZ"
     },
-    "RawMessages!xrealAzimuth": {
-      "topicPath": "/foxglove_script/xreal_camera_state.azimuth_deg",
-      "defaultExpanded": false,
-      "fontSize": 48,
-      "foxglovePanelTitle": "Поворот · шкала камеры, °"
+    "Markdown!xrealPtz": {
+      "renderMode": "message",
+      "messagePath": "/foxglove_script/xreal_camera_state.markdown",
+      "fontSize": 18,
+      "foxglovePanelTitle": "Положение камеры"
     },
-    "RawMessages!xrealElevation": {
-      "topicPath": "/foxglove_script/xreal_camera_state.elevation_deg",
-      "defaultExpanded": false,
-      "fontSize": 48,
-      "foxglovePanelTitle": "Наклон, °"
-    },
-    "RawMessages!xrealZoom": {
-      "topicPath": "/foxglove_script/xreal_camera_state.zoom_factor",
-      "defaultExpanded": false,
-      "fontSize": 48,
-      "foxglovePanelTitle": "Оптический зум, ×"
-    },
-    "RawMessages!xrealFrameTime": {
-      "topicPath": "/bekt/camera/image_raw/compressed.header.stamp.sec",
-      "defaultExpanded": false,
-      "fontSize": 36,
-      "foxglovePanelTitle": "Последний кадр, с"
+    "Markdown!xrealFrameTime": {
+      "renderMode": "message",
+      "messagePath": "/foxglove_script/xreal_frame_time.markdown",
+      "fontSize": 18,
+      "foxglovePanelTitle": "Время кадра"
     }
   },
   "globalVariables": {},
   "userNodes": {
     "a3c21fff-aba4-42ed-9276-dcc64c7540b8": {
       "name": "XREAL · Заряд АКБ",
-      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/mavlink/SYS_STATUS\"];\nexport const output = \"/foxglove_script/xreal_battery\";\n\nconst NO_DATA = \"—\";\nconst MIN_PCT = 0;\nconst MAX_PCT = 100;\n\ntype Battery = { battery_remaining_pct?: number };\ntype Output = { remaining_pct: string };\n\nexport default function script(event: Input<\"/mavlink/SYS_STATUS\">): Output {\n  const { battery_remaining_pct: pct } = event.message as unknown as Battery;\n  const valid = pct !== undefined && Number.isFinite(pct) && pct >= MIN_PCT && pct <= MAX_PCT;\n  return { remaining_pct: valid ? String(pct) : NO_DATA };\n}\n"
+      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/mavlink/SYS_STATUS\"];\nexport const output = \"/foxglove_script/xreal_battery\";\n\nconst NO_DATA = \"Нет данных\";\nconst MIN_PCT = 0;\nconst MAX_PCT = 100;\nconst LABEL = \"Заряд АКБ  \\n**\";\nconst UNIT = \"%\";\nconst BOLD_END = \"**\";\n\ntype Battery = { battery_remaining_pct?: number };\ntype Output = { markdown: string };\n\nexport default function script(event: Input<\"/mavlink/SYS_STATUS\">): Output {\n  const { battery_remaining_pct: pct } = event.message as unknown as Battery;\n  const valid = pct !== undefined && Number.isFinite(pct) && pct >= MIN_PCT && pct <= MAX_PCT;\n  return { markdown: LABEL + (valid ? String(pct) + UNIT : NO_DATA) + BOLD_END };\n}\n"
     },
     "c93824f2-4e84-45f1-a8fc-c5b77fed15c1": {
       "name": "XREAL · Фактическое положение PTZ",
-      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/bekt/camera/state\"];\nexport const output = \"/foxglove_script/xreal_camera_state\";\n\nconst NATIVE_SCALE = 10;\nconst NO_DATA = \"—\";\nconst DECIMAL_POINT = \".\";\nconst DECIMAL_COMMA = \",\";\n\ntype CameraState = { position_valid: boolean; azimuth: number; elevation: number; absolute_zoom: number };\ntype Output = { position_valid: boolean; azimuth_deg: string; elevation_deg: string; zoom_factor: string };\n\nfunction display(value: number, valid: boolean): string {\n  return valid ? String(value / NATIVE_SCALE).replace(DECIMAL_POINT, DECIMAL_COMMA) : NO_DATA;\n}\n\nexport default function script(event: Input<\"/bekt/camera/state\">): Output {\n  const { position_valid, azimuth, elevation, absolute_zoom } = event.message as unknown as CameraState;\n  const valid = position_valid === true && [azimuth, elevation, absolute_zoom].every(Number.isFinite);\n  return { position_valid: valid, azimuth_deg: display(azimuth, valid), elevation_deg: display(elevation, valid), zoom_factor: display(absolute_zoom, valid) };\n}\n"
+      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/bekt/camera/state\"];\nexport const output = \"/foxglove_script/xreal_camera_state\";\n\nconst NATIVE_SCALE = 10;\nconst NO_DATA = \"—\";\nconst DECIMAL_POINT = \".\";\nconst DECIMAL_COMMA = \",\";\nconst PAN_LABEL = \"Поворот · шкала камеры  \\n**\";\nconst TILT_LABEL = \"**\\n\\nНаклон  \\n**\";\nconst ZOOM_LABEL = \"**\\n\\nОптический зум  \\n**\";\nconst DEGREE = \"°\";\nconst ZOOM_UNIT = \"×\";\nconst BOLD_END = \"**\";\n\ntype CameraState = { position_valid: boolean; azimuth: number; elevation: number; absolute_zoom: number };\ntype Output = { position_valid: boolean; markdown: string };\n\nfunction display(value: number, valid: boolean, unit: string): string {\n  return valid ? String(value / NATIVE_SCALE).replace(DECIMAL_POINT, DECIMAL_COMMA) + unit : NO_DATA;\n}\n\nexport default function script(event: Input<\"/bekt/camera/state\">): Output {\n  const { position_valid, azimuth, elevation, absolute_zoom } = event.message as unknown as CameraState;\n  const valid = position_valid === true && [azimuth, elevation, absolute_zoom].every(Number.isFinite);\n  return { position_valid: valid, markdown: PAN_LABEL + display(azimuth, valid, DEGREE) + TILT_LABEL + display(elevation, valid, DEGREE) + ZOOM_LABEL + display(absolute_zoom, valid, ZOOM_UNIT) + BOLD_END };\n}\n"
+    },
+    "b9bb9b3b-4183-47e3-adc8-9970a91d8c01": {
+      "name": "XREAL · Скорость и курс",
+      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/mavlink/VFR_HUD\"];\nexport const output = \"/foxglove_script/xreal_motion\";\n\nconst NO_DATA = \"—\";\nconst DECIMAL_POINT = \".\";\nconst DECIMAL_COMMA = \",\";\nconst SPEED_LABEL = \"Скорость по земле  \\n**\";\nconst COURSE_LABEL = \"**\\n\\nКурс катера  \\n**\";\nconst SPEED_UNIT = \" м/с\";\nconst DEGREE = \"°\";\nconst SPEED_DIGITS = 1;\nconst BOLD_END = \"**\";\n\ntype Motion = { groundspeed?: number; heading?: number };\ntype Output = { markdown: string };\n\nexport default function script(event: Input<\"/mavlink/VFR_HUD\">): Output {\n  const { groundspeed: speed, heading } = event.message as unknown as Motion;\n  const speedText = speed !== undefined && Number.isFinite(speed) ? speed.toFixed(SPEED_DIGITS).replace(DECIMAL_POINT, DECIMAL_COMMA) + SPEED_UNIT : NO_DATA;\n  const courseText = heading !== undefined && Number.isFinite(heading) ? String(heading) + DEGREE : NO_DATA;\n  return { markdown: SPEED_LABEL + speedText + COURSE_LABEL + courseText + BOLD_END };\n}\n"
+    },
+    "10211682-cc3f-4ef6-a3de-808d59fbe5dd": {
+      "name": "XREAL · Координаты MAVLink",
+      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/mavlink/GLOBAL_POSITION_INT\"];\nexport const output = \"/foxglove_script/xreal_coordinates\";\n\nconst NO_DATA = \"—\";\nconst DECIMAL_POINT = \".\";\nconst DECIMAL_COMMA = \",\";\nconst COORDINATE_DIGITS = 7;\nconst LAT_LABEL = \"Широта  \\n**\";\nconst LON_LABEL = \"**\\n\\nДолгота  \\n**\";\nconst BOLD_END = \"**\";\nconst DEGREE = \"°\";\n\ntype Coordinates = { latitude_deg?: number; longitude_deg?: number };\ntype Output = { markdown: string };\n\nfunction display(value: number | undefined): string {\n  return value !== undefined && Number.isFinite(value) ? value.toFixed(COORDINATE_DIGITS).replace(DECIMAL_POINT, DECIMAL_COMMA) + DEGREE : NO_DATA;\n}\n\nexport default function script(event: Input<\"/mavlink/GLOBAL_POSITION_INT\">): Output {\n  const { latitude_deg, longitude_deg } = event.message as unknown as Coordinates;\n  return { markdown: LAT_LABEL + display(latitude_deg) + LON_LABEL + display(longitude_deg) + BOLD_END };\n}\n"
+    },
+    "b0262b04-e426-4d01-a375-4a773bbf8eb8": {
+      "name": "XREAL · Метка последнего кадра",
+      "sourceCode": "import type { Input } from \"./types.ts\";\n\nexport const inputs = [\"/bekt/camera/image_raw/compressed\"];\nexport const output = \"/foxglove_script/xreal_frame_time\";\n\nconst LABEL = \"Последний кадр, с  \\n**\";\nconst NO_DATA = \"—\";\nconst BOLD_END = \"**\";\n\ntype Frame = { header?: { stamp?: { sec?: number } } };\ntype Output = { markdown: string };\n\nexport default function script(event: Input<\"/bekt/camera/image_raw/compressed\">): Output {\n  const frame = event.message as unknown as Frame;\n  const sec = frame.header?.stamp?.sec;\n  return { markdown: LABEL + (sec !== undefined && Number.isFinite(sec) ? String(sec) : NO_DATA) + BOLD_END };\n}\n"
     }
   },
   "playbackConfig": {
@@ -176,8 +144,8 @@
     "second": {
       "direction": "column",
       "first": "Tab!xrealTelemetry",
-      "second": "RawMessages!xrealFrameTime",
-      "splitPercentage": 88
+      "second": "Markdown!xrealFrameTime",
+      "splitPercentage": 82
     },
     "splitPercentage": 80
   }
