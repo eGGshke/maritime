@@ -1,4 +1,6 @@
 from dataclasses import dataclass, field
+from math import isfinite
+from secrets import token_hex
 from threading import Condition, Event, Thread
 from time import monotonic
 
@@ -9,12 +11,14 @@ from . import (
     POLL_S, REJECTED, REQUEST_WAIT_S, STEP, STOP, STOP_SAMPLES, TOLERANCE, TRACK, UNAVAILABLE, UNKNOWN,
 )
 from .isapi import CameraError, Position, RejectedError
+from tools.head_tracking import FAILED, MANUAL_OVERRIDE, STOPPED, STALE, MSG_DRIFT
 
 
 @dataclass(frozen=True)
 class Result:
     code: str
     message: str
+    position: Position | None = None
 
     @property
     def success(self):
@@ -28,12 +32,15 @@ class Snapshot:
     stop_available: bool
     position: Position | None
     status: str
+    ranges: tuple | None = None
 
 
 @dataclass
 class Operation:
     action: str
     target: tuple | None = None
+    lease: str | None = None
+    deadline: float | None = None
     cancelled: Event = field(default_factory=Event)
     done: Event = field(default_factory=Event)
     result: Result | None = None
@@ -79,6 +86,8 @@ class PTZController:
         self.observed_at = None
         self.status = MSG_CONNECTING
         self.pending = self.active = None
+        self.lease = self.anchor = None
+        self.tracking_reason = FAILED
         self.thread = Thread(target=self._run, daemon=True)
 
     def start(self):
@@ -95,20 +104,57 @@ class PTZController:
             busy = self.active is not None or self.pending is not None
             status = MSG_AUTH if self.gate.blocked.is_set() else self.status
             return Snapshot(ready, busy, ready or (busy and not self.gate.blocked.is_set()),
-                            self.position if ready else None, status)
+                            self.position if ready else None, status, self.capabilities.ranges if ready else None)
 
     def manual(self, action):
         if action not in ACTIONS:
             return Result(REJECTED, MSG_INVALID)
         return self._submit(Operation(action))
 
-    def track(self, azimuth, elevation):
-        if type(azimuth) is not int or type(elevation) is not int:
+    def _disarm(self, reason):
+        self.lease = self.anchor = None
+        self.tracking_reason = reason
+        if self.active is not None and self.active.action == TRACK:
+            self.active.cancelled.set()
+        if self.pending is not None and self.pending.action == TRACK:
+            self.pending.finish(Result(CANCELLED, MSG_CANCELLED))
+            self.pending = None
+
+    def arm_tracking(self):
+        with self.condition:
+            state = self.snapshot()
+            if not state.available or state.busy:
+                return None, state
+            self.lease, self.anchor = token_hex(16), state.position
+            self.tracking_reason = None
+            return self.lease, state
+
+    def tracking_state(self, lease):
+        with self.condition:
+            state = self.snapshot()
+            if self.lease is not None and not state.available:
+                self._disarm(FAILED)
+            return state, lease is not None and lease == self.lease, self.tracking_reason
+
+    def disarm_tracking(self, lease):
+        with self.condition:
+            if lease is not None and lease == self.lease:
+                self._disarm(FAILED)
+
+    def track(self, azimuth, elevation, lease, deadline):
+        if (type(azimuth) is not int or type(elevation) is not int or not isinstance(deadline, (float, int))
+                or not isfinite(deadline) or not isinstance(lease, str)):
             return Result(REJECTED, MSG_INVALID)
-        return self._submit(Operation(TRACK, (azimuth, elevation)))
+        return self._submit(Operation(TRACK, (azimuth, elevation), lease, deadline))
 
     def _submit(self, operation):
         with self.condition:
+            if operation.action != TRACK:
+                self._disarm(STOPPED if operation.action == STOP else MANUAL_OVERRIDE)
+            elif self.lease is None or operation.lease != self.lease:
+                return Result(CANCELLED, MSG_CANCELLED)
+            elif monotonic() >= operation.deadline:
+                return Result(STALE, MSG_CANCELLED)
             if self.closed.is_set() or self.gate.blocked.is_set():
                 return Result(UNAVAILABLE, MSG_AUTH if self.gate.blocked.is_set() else MSG_OFFLINE)
             stop = operation.action == STOP
@@ -145,9 +191,13 @@ class PTZController:
             capabilities = self.client.capabilities()
             with self.condition:
                 self.capabilities = capabilities
-        self._observe()
+        current = self._observe()
         with self.condition:
-            self.status = MSG_READY
+            if self.anchor is not None and not matches(current, self.anchor):
+                self._disarm(FAILED)
+                self.status = MSG_DRIFT
+            else:
+                self.status = MSG_READY
 
     def _set_status(self, status):
         with self.condition:
@@ -155,6 +205,7 @@ class PTZController:
 
     def _failed(self):
         with self.condition:
+            self._disarm(FAILED)
             self.capabilities = self.position = self.observed_at = None
             self.status = MSG_AUTH if self.gate.blocked.is_set() else MSG_OFFLINE
 
@@ -176,7 +227,7 @@ class PTZController:
             else:
                 count, anchor = 0, position
             if count >= required and monotonic() <= deadline:
-                return Result(CONFIRMED, MSG_STOPPED if goal is None else MSG_CONFIRMED)
+                return Result(CONFIRMED, MSG_STOPPED if goal is None else MSG_CONFIRMED, position)
             operation.cancelled.wait(CONFIRM_POLL_S)
         return Result(UNKNOWN, MSG_UNKNOWN)
 
@@ -194,11 +245,22 @@ class PTZController:
                 self._set_status(MSG_ACCEPTED)
                 return self._confirm(operation)
             current = self._observe()  # Не используем сохранённое положение как исходную цель.
+            if operation.action == TRACK:
+                with self.condition:
+                    if self._cancelled(operation) or operation.lease != self.lease:
+                        return Result(CANCELLED, MSG_CANCELLED)
+                    if self.anchor is None or not matches(current, self.anchor):
+                        self._disarm(FAILED)
+                        return Result(UNKNOWN, MSG_DRIFT)
+                    if monotonic() >= operation.deadline:
+                        return Result(STALE, MSG_CANCELLED)
             goal = goal_for(current, self.capabilities, operation.action, operation.target)
             if goal == current:
-                return Result(LIMIT, MSG_LIMIT)
+                return Result(LIMIT, MSG_LIMIT, current)
             if self._cancelled(operation):
                 return Result(CANCELLED, MSG_CANCELLED)
+            if operation.action == TRACK and monotonic() >= operation.deadline:
+                return Result(STALE, MSG_CANCELLED)
             sent = True
             self.client.move(goal)
             acknowledged = True
@@ -224,6 +286,11 @@ class PTZController:
                     result = self._execute(operation)
                     with self.condition:
                         self.status = result.message
+                        if operation.action == TRACK and operation.lease == self.lease:
+                            if result.code in (CONFIRMED, LIMIT):
+                                self.anchor = result.position
+                            elif result.code != STALE:
+                                self._disarm(FAILED)
                         self.active = None
                         operation.finish(result)
                     continue

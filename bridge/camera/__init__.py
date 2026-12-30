@@ -128,3 +128,4 @@ AV_LIBAV_LEVEL = "set_libav_level"
 LOG_FORMAT = "%(levelname)s: %(message)s"
 EXECUTOR_THREADS = 4
 CAMERA_QOS_DEPTH = 1
+LOG_TRACKING_IPC = "Локальный интерфейс слежения недоступен; ручное управление остаётся доступным"

@@ -208,7 +208,8 @@ class ControllerTest(unittest.TestCase):
         client = FakeISAPI(move=False)
         control = self.controller(client)
         results = []
-        thread = Thread(target=lambda: results.append(control.track(2800, 117)), daemon=True)
+        lease, _ = control.arm_tracking()
+        thread = Thread(target=lambda: results.append(control.track(2800, 117, lease, monotonic() + 0.5)), daemon=True)
         thread.start()
         self.assertTrue(client.sent.wait(WAIT))
         client.apply_motion = True

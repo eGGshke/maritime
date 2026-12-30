@@ -29,6 +29,7 @@ MAVLINK = "mavlink"
 COMBINED = "combined"
 MARITIME_BRIDGE = "maritime_bridge"
 CAMERA = "camera"
+HEAD_TRACKING = "head_tracking"
 CAMERA_ENV = {"CAM_IP": "192.0.2.64", "CAM_USER": "fixture", "CAM_PASSWORD": "fixture-password"}
 SERVICES = "services"
 ENVIRONMENT = "environment"
@@ -142,6 +143,21 @@ class DockerComposeTest(unittest.TestCase):
                 self.assertFalse(set(CAMERA_ENV) & set(service.get(ENVIRONMENT, {})))
         disabled = self.config(profile=COMBINED)[SERVICES][CAMERA][ENVIRONMENT]
         self.assertTrue(all(not disabled[key] for key in CAMERA_ENV))
+
+    def test_head_tracking_is_optional_and_has_no_camera_credentials(self):
+        self.assertNotIn(HEAD_TRACKING, self.config(profile=COMBINED)[SERVICES])
+        settings = {**CAMERA_ENV, "HEAD_TRACKING_PORT": "14242", "HEAD_TRACKING_SOURCE_IP": "192.0.2.30"}
+        services = self.config(profile=HEAD_TRACKING, overrides=settings)[SERVICES]
+        tracking = services[HEAD_TRACKING]
+        self.assertEqual(tracking[NETWORK], HOST_NETWORK)
+        self.assertEqual(tracking["build"]["target"], HEAD_TRACKING)
+        self.assertEqual(set(tracking["depends_on"]), {CAMERA})
+        self.assertFalse(set(CAMERA_ENV) & set(tracking[ENVIRONMENT]))
+        self.assertEqual(tracking[ENVIRONMENT]["HEAD_TRACKING_PORT"], "14242")
+        self.assertEqual(tracking[ENVIRONMENT]["HEAD_TRACKING_SOURCE_IP"], "192.0.2.30")
+        self.assertEqual(tracking[ENVIRONMENT]["HEAD_TRACKING_MAX_HZ"], "5")
+        self.assertEqual(tracking[ENVIRONMENT]["HEAD_TRACKING_TIMEOUT_MS"], "500")
+        self.assertEqual(tracking["volumes"], services[CAMERA]["volumes"])
 
     def test_ros2_network_settings_and_read_only_capability_are_configurable(self):
         overrides = {"ROS_DOMAIN_ID": "7", "ROS_STATIC_PEERS": "192.0.2.10;192.0.2.20", "ROS_FOXGLOVE_PORT": "18000",

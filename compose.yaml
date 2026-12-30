@@ -64,7 +64,7 @@ services:
       - service_whitelist:=[^/mavros/cmd/command$$,^/mavros/cmd/arming$$,^/maritime/actuators/control$$,^/bekt/camera/control$$]
 
   camera:
-    profiles: [combined, camera]
+    profiles: [combined, camera, head_tracking]
     build:
       context: .
       target: camera
@@ -82,6 +82,33 @@ services:
       CAM_IP: ${CAM_IP:-}
       CAM_USER: ${CAM_USER:-}
       CAM_PASSWORD: ${CAM_PASSWORD:-}
+      HEAD_TRACKING_CAMERA_SOCKET: /run/maritime-ptz/control.sock
+    volumes:
+      - camera-ptz:/run/maritime-ptz
+
+  head_tracking:
+    profiles: [head_tracking]
+    build:
+      context: .
+      target: head_tracking
+    network_mode: host
+    init: true
+    stop_grace_period: 5s
+    depends_on:
+      - camera
+    environment:
+      HEAD_TRACKING_HOST: ${HEAD_TRACKING_HOST:-0.0.0.0}
+      HEAD_TRACKING_SOURCE_IP: ${HEAD_TRACKING_SOURCE_IP:-127.0.0.1}
+      HEAD_TRACKING_PORT: ${HEAD_TRACKING_PORT:-4242}
+      HEAD_TRACKING_DEAD_ZONE_DEG: ${HEAD_TRACKING_DEAD_ZONE_DEG:-2}
+      HEAD_TRACKING_YAW_GAIN: ${HEAD_TRACKING_YAW_GAIN:-2}
+      HEAD_TRACKING_PITCH_GAIN: ${HEAD_TRACKING_PITCH_GAIN:-1}
+      HEAD_TRACKING_MAX_HZ: ${HEAD_TRACKING_MAX_HZ:-5}
+      HEAD_TRACKING_TIMEOUT_MS: ${HEAD_TRACKING_TIMEOUT_MS:-500}
+      HEAD_TRACKING_SMOOTHING_S: ${HEAD_TRACKING_SMOOTHING_S:-0.1}
+      HEAD_TRACKING_CAMERA_SOCKET: /run/maritime-ptz/control.sock
+    volumes:
+      - camera-ptz:/run/maritime-ptz
 
   mavlink:
     profiles: [mavlink, combined]
@@ -136,4 +163,5 @@ services:
       - "${LICHTBLICK_HOST:-127.0.0.1}:${LICHTBLICK_PORT:-8080}:8080"
 
 volumes:
+  camera-ptz:
   simulator-run:

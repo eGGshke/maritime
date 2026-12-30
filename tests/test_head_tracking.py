@@ -1,0 +1,389 @@
+"""P011: управляемые часы, UDP loopback и имитация единственного контроллера P005."""
+from dataclasses import replace
+from pathlib import Path
+import socket
+import struct
+from threading import Event, Thread
+from time import monotonic
+from unittest import TestCase
+from unittest.mock import patch
+import tempfile
+
+from bridge.camera.config import AuthGate
+from bridge.camera.controller import PTZController
+from bridge.camera.isapi import Position
+from bridge.camera.tracking_ipc import TrackingEndpoint
+from tests.test_camera import FakeISAPI
+from tools.head_tracking import HEAD_TRACKING, HOLD, MANUAL
+from tools.head_tracking.controller import Camera, Controller
+from tools.head_tracking.filter import Calibration, yaw_delta
+from tools.head_tracking.ipc import IPCError
+from tools.head_tracking.receiver import Config, Latest, Receiver
+
+
+SOURCE = "127.0.0.1"
+OTHER = "127.0.0.2"
+FORMAT = "<6d"
+POSITION = (1500, 450, 20)
+RANGES = ((0, 3550), (0, 900), (10, 40))
+CONFIG = Config(smoothing=0)
+WAIT_S = 2
+
+
+def packet(yaw=0, pitch=0, roll=0, x=0, y=0, z=0):
+    return struct.pack(FORMAT, x, y, z, yaw, pitch, roll)
+
+
+class Clock:
+    def __init__(self):
+        self.now = 10.0
+
+    def __call__(self):
+        return self.now
+
+    def advance(self, seconds):
+        self.now += seconds
+
+
+def wait_for(predicate):
+    deadline = monotonic() + WAIT_S
+    while monotonic() < deadline:
+        if predicate():
+            return True
+        Event().wait(0.005)
+    return predicate()
+
+
+class ReceiverTest(TestCase):
+    def test_only_latest_finite_allowed_datagram_refreshes_time(self):
+        clock = Clock()
+        latest = Latest(SOURCE, clock)
+        self.assertTrue(latest.receive(packet(179, 10, 3), SOURCE))
+        old = latest.snapshot()[0]
+        clock.advance(0.4)
+        for data, source in ((packet()[:-1], SOURCE), (packet()+b"x", SOURCE),
+                             (packet(x=float("nan")), SOURCE), (packet(roll=float("inf")), SOURCE),
+                             (packet(), OTHER)):
+            self.assertFalse(latest.receive(data, source))
+        self.assertEqual(latest.snapshot(), (old, 1, 5))
+        clock.advance(0.1)
+        self.assertIsNone(latest.fresh(0.5))
+        self.assertTrue(latest.receive(packet(-179, 20, 1), SOURCE))
+        self.assertEqual(latest.snapshot()[0].yaw, -179)
+
+    def test_udp_loopback_and_oversized_packets(self):
+        latest = Latest(SOURCE)
+        # 0 — динамический порт для теста; не меняем продакшен-конфигурацию.
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reserved:
+            reserved.bind((SOURCE, 0))
+            port = reserved.getsockname()[1]
+        receiver = Receiver(Config(host=SOURCE, port=port), latest)
+        receiver.start()
+        self.addCleanup(receiver.close)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+            sender.sendto(packet(25, 4, 7), (SOURCE, port))
+            sender.sendto(packet()+b"oversized", (SOURCE, port))
+        self.assertTrue(wait_for(lambda: latest.snapshot()[1:] == (1, 1)))
+        self.assertEqual(latest.snapshot()[0].yaw, 25)
+
+    def test_config_strict_limits_and_invertible_axes(self):
+        for env in ({"HEAD_TRACKING_SOURCE_IP": "0.0.0.0"}, {"HEAD_TRACKING_MAX_HZ": "6"},
+                    {"HEAD_TRACKING_TIMEOUT_MS": "501"}, {"HEAD_TRACKING_YAW_GAIN": "nan"}):
+            with self.assertRaises(ValueError):
+                Config.from_env(env)
+        self.assertEqual(Config.from_env({"HEAD_TRACKING_YAW_GAIN": "-2"}).yaw_gain, -2)
+
+
+class FilterTest(TestCase):
+    def setUp(self):
+        self.clock = Clock()
+        self.latest = Latest(SOURCE, self.clock)
+
+    def head(self, *args):
+        self.latest.receive(packet(*args), SOURCE)
+        return self.latest.snapshot()[0]
+
+    def test_calibration_gains_dead_zone_wrap_and_return(self):
+        calibration = Calibration(CONFIG, self.head(0, 0), POSITION, RANGES, self.clock)
+        self.assertEqual(calibration.target(self.head(2, -2, 90)), (1500, 450))
+        self.assertEqual(calibration.target(self.head(10, 10)), (1700, 550))
+        self.assertEqual(calibration.target(self.head(0, 0)), (1500, 450))
+        calibration = Calibration(CONFIG, self.head(179, 0), POSITION, RANGES, self.clock)
+        self.assertEqual(yaw_delta(-179, 179), 2)
+        self.assertEqual(calibration.target(self.head(-179, 0)), (1500, 450))
+        calibration = Calibration(CONFIG, self.head(0, 0), (3540, 890, 10), RANGES, self.clock)
+        self.assertEqual(calibration.target(self.head(170, 90)), (3550, 900))
+
+    def test_ema_smooths_and_signs_are_configurable(self):
+        config = replace(CONFIG, smoothing=0.1, yaw_gain=-2)
+        calibration = Calibration(config, self.head(0, 0), POSITION, RANGES, self.clock)
+        self.clock.advance(0.1)
+        self.assertEqual(calibration.target(self.head(10, 10)), (1374, 513))
+
+
+class FakeCamera:
+    def __init__(self):
+        self.position = POSITION
+        self.lease = None
+        self.generation = 0
+        self.commands = []
+        self.reason = None
+        self.available = True
+        self.delay = Event()
+        self.delay.set()
+        self.retcode = "confirmed"
+
+    def arm(self):
+        self.generation += 1
+        self.lease = str(self.generation) if self.available else None
+        return {"lease": self.lease, "available": self.available, "busy": False,
+                "position": self.position, "ranges": RANGES}
+
+    def state(self, lease):
+        return {"active": lease == self.lease, "available": self.available, "busy": False,
+                "position": self.position, "reason": self.reason}
+
+    def release(self, lease):
+        if self.lease == lease:
+            self.lease = None
+
+    def track(self, lease, target, deadline):
+        self.commands.append((lease, target, deadline))
+        self.delay.wait(WAIT_S)
+        if lease != self.lease:
+            return {"code": "cancelled"}
+        self.position = (*target, self.position[2])
+        return {"code": self.retcode, "position": self.position}
+
+
+class HeadControllerTest(TestCase):
+    def setUp(self):
+        self.clock = Clock()
+        self.latest = Latest(SOURCE, self.clock)
+        self.camera = FakeCamera()
+        self.control = Controller(CONFIG, self.latest, self.camera, self.clock)
+        self.addCleanup(self.control.close)
+        self.addCleanup(self.camera.delay.set)
+
+    def head(self, yaw=0, pitch=0, roll=0):
+        self.latest.receive(packet(yaw, pitch, roll), SOURCE)
+
+    def send(self, yaw, pitch=0):
+        self.head(yaw, pitch)
+        self.control.tick()
+        self.assertTrue(wait_for(lambda: self.control.flight is not None and self.control.flight.done()))
+        self.control.tick()
+
+    def test_manual_enable_neutral_recenter_and_preserve_zoom(self):
+        self.head(10, 10)
+        self.control.tick()
+        self.assertEqual(self.control.mode, MANUAL)
+        self.assertEqual(self.camera.commands, [])
+        self.camera.position = (2680, 117, 10)
+        self.assertTrue(self.control.command("enable")["ok"])
+        self.control.tick()
+        self.assertEqual(self.camera.commands, [])
+        self.assertEqual(self.control.calibration.position, (2680, 117, 10))
+        self.camera.position = (1500, 450, 20)
+        self.assertTrue(self.control.command("recenter")["ok"])
+        self.assertEqual(self.control.calibration.position, (1500, 450, 20))
+        self.control.tick()
+        self.assertEqual(self.camera.commands, [])
+        self.send(20, 20)
+        self.assertEqual(self.camera.position, (1700, 550, 20))
+        self.control.command("manual")
+        self.assertTrue(self.control.command("recenter")["ok"])
+        self.assertEqual(self.control.mode, MANUAL)
+        self.assertEqual(self.control.calibration.position, (1700, 550, 20))
+
+    def test_no_motion_for_roll_dead_zone_or_missing_data(self):
+        self.assertFalse(self.control.command("enable")["ok"])
+        self.head()
+        self.assertTrue(self.control.command("enable")["ok"])
+        self.head(2, -2, 180)
+        self.control.tick()
+        self.assertEqual(self.camera.commands, [])
+        self.camera.available = False
+        self.clock.advance(0.2)
+        self.control.tick()
+        self.assertEqual(self.control.mode, HOLD)
+
+    def test_rate_limit_and_latest_target_after_delayed_response(self):
+        self.head()
+        self.control.command("enable")
+        self.camera.delay.clear()
+        self.head(10)
+        self.control.tick()
+        self.assertTrue(wait_for(lambda: len(self.camera.commands) == 1))
+        for index in range(1, 5):
+            self.clock.advance(0.05)
+            self.head(index * 10)
+            self.control.tick()
+        self.assertEqual(len(self.camera.commands), 1)
+        self.camera.delay.set()
+        self.assertTrue(wait_for(lambda: self.control.flight.done()))
+        self.clock.advance(0.001)
+        self.control.tick()
+        self.assertTrue(wait_for(lambda: len(self.camera.commands) == 2))
+        self.assertEqual(self.camera.commands[-1][1], (2300, 450))
+        self.assertTrue(wait_for(lambda: self.control.flight.done()))
+        self.control.tick()
+        self.clock.advance(0.1)
+        self.head(50)
+        self.control.tick()
+        self.assertEqual(len(self.camera.commands), 2)
+
+    def test_watchdog_while_in_flight_does_not_resume(self):
+        self.head()
+        self.control.command("enable")
+        self.camera.delay.clear()
+        self.head(20)
+        self.control.tick()
+        self.assertTrue(wait_for(lambda: len(self.camera.commands) == 1))
+        self.clock.advance(0.5)
+        self.control.tick()
+        self.assertEqual(self.control.mode, HOLD)
+        self.assertIsNone(self.camera.lease)
+        self.head(30)
+        self.camera.delay.set()
+        self.assertTrue(wait_for(lambda: self.control.flight.done()))
+        self.control.tick()
+        self.assertEqual(len(self.camera.commands), 1)
+        self.assertEqual(self.control.mode, HOLD)
+
+    def test_manual_stop_failure_and_no_automatic_resume(self):
+        for reason, expected in (("manual", MANUAL), ("stop", HOLD), ("failed", HOLD)):
+            self.head()
+            self.control.command("enable")
+            self.camera.lease, self.camera.reason = None, reason
+            self.clock.advance(0.11)
+            self.control.tick()
+            self.assertEqual(self.control.mode, expected)
+            self.clock.advance(0.21)
+            self.head(30)
+            self.control.tick()
+        self.assertEqual(self.camera.commands, [])
+        self.head()
+        self.control.command("enable")
+        self.camera.retcode = "unknown"
+        self.send(10)
+        self.assertEqual(self.control.mode, HOLD)
+        self.assertEqual(len(self.camera.commands), 1)
+
+    def test_unreachable_camera_enters_hold(self):
+        self.head()
+        self.control.command("enable")
+        with patch.object(self.camera, "state", side_effect=IPCError):
+            self.clock.advance(0.11)
+            self.control.tick()
+        self.assertEqual(self.control.mode, HOLD)
+
+
+class SharedPTZTest(TestCase):
+    def setUp(self):
+        patches = patch.multiple("bridge.camera.controller", POLL_S=0.01, CONFIRM_POLL_S=0.01, CONFIRM_TIMEOUT_S=0.15)
+        patches.start()
+        self.addCleanup(patches.stop)
+        self.fake = FakeISAPI()
+        self.gate = AuthGate()
+        self.ptz = PTZController(self.fake, self.gate)
+        self.ptz.start()
+        self.addCleanup(self.ptz.close)
+        self.assertTrue(wait_for(lambda: self.ptz.snapshot().available))
+
+    def test_lease_fence_step_zoom_and_spontaneous_drift(self):
+        self.fake.position = Position(2680, 117, 20)
+        self.assertTrue(wait_for(lambda: self.ptz.snapshot().position == self.fake.position))
+        lease, state = self.ptz.arm_tracking()
+        self.assertEqual(state.position, self.fake.position)
+        self.assertEqual(self.ptz.track(5000, -100, lease, monotonic()-1).code, "stale")
+        self.assertFalse(self.fake.moves)
+        result = self.ptz.track(5000, -100, lease, monotonic()+0.5)
+        self.assertEqual(result.position, Position(2730, 67, 20))
+        self.fake.position = Position(2630, 67, 20)
+        self.assertTrue(wait_for(lambda: not self.ptz.tracking_state(lease)[1]))
+        self.assertEqual(self.ptz.track(5000, 0, lease, monotonic()+0.5).code, "cancelled")
+        self.assertEqual(len(self.fake.moves), 1)
+
+    def test_timeout_unconfirmed_is_not_retried_and_new_lease_required(self):
+        self.fake.apply_motion = False
+        self.fake.position = Position(2630, 117, 10)
+        self.assertTrue(wait_for(lambda: self.ptz.snapshot().position == self.fake.position))
+        lease, _ = self.ptz.arm_tracking()
+        self.assertEqual(self.ptz.track(2680, 117, lease, monotonic()+0.5).code, "unknown")
+        self.assertEqual(self.ptz.track(2680, 117, lease, monotonic()+0.5).code, "cancelled")
+        self.assertEqual(len(self.fake.moves), 1)
+        self.fake.apply_motion = True
+        new, _ = self.ptz.arm_tracking()
+        self.ptz.disarm_tracking(lease)
+        self.assertTrue(self.ptz.track(2680, 117, new, monotonic()+0.5).success)
+
+    def test_stop_and_auth_fence(self):
+        lease, _ = self.ptz.arm_tracking()
+        self.assertTrue(self.ptz.manual("stop").success)
+        self.assertEqual(self.ptz.tracking_state(lease)[2], "stop")
+        self.assertEqual(self.ptz.track(2800, 117, lease, monotonic()+0.5).code, "cancelled")
+        lease, _ = self.ptz.arm_tracking()
+        self.gate.blocked.set()
+        self.assertFalse(self.ptz.tracking_state(lease)[1])
+        self.assertIsNone(self.ptz.arm_tracking()[0])
+        self.assertEqual(self.fake.moves, [])
+
+    def test_ipc_contract_without_socket(self):
+        endpoint = TrackingEndpoint.__new__(TrackingEndpoint)
+        endpoint.controller = self.ptz
+        state = endpoint.handle({"action": "arm"})
+        lease = state["lease"]
+        self.assertEqual(state["position"], (2680, 117, 10))
+        result = endpoint.handle({"action": "track", "lease": lease, "target": [2800, 117], "deadline": monotonic()+0.5})
+        self.assertEqual(result, {"code": "confirmed", "position": (2730, 117, 10)})
+        self.assertTrue(self.ptz.manual("left").success)
+        self.assertFalse(endpoint.handle({"action": "status", "lease": lease})["active"])
+        self.assertEqual(endpoint.handle({"action": "status", "lease": lease})["reason"], "manual")
+        self.assertEqual(endpoint.handle({"action": "track", "lease": lease, "target": [2800, 117],
+                                          "deadline": monotonic()+0.5})["code"], "cancelled")
+        self.assertEqual(self.fake.moves, [Position(2730, 117, 10), Position(2680, 117, 10)])
+
+    def test_expired_target_during_status_read_does_not_move(self):
+        entered, release = Event(), Event()
+        original = self.fake.status
+        lease, _ = self.ptz.arm_tracking()
+
+        def status():
+            entered.set()
+            release.wait(WAIT_S)
+            return original()
+
+        self.fake.status = status
+        result = []
+        worker = Thread(target=lambda: result.append(self.ptz.track(2800, 117, lease, monotonic()+0.05)), daemon=True)
+        worker.start()
+        self.assertTrue(entered.wait(WAIT_S))
+        Event().wait(0.06)
+        release.set()
+        worker.join(WAIT_S)
+        self.assertEqual(result[0].code, "stale")
+        self.assertEqual(self.fake.moves, [])
+        self.assertTrue(self.ptz.tracking_state(lease)[1])
+
+    def test_local_ipc_uses_same_controller_and_manual_priority(self):
+        # Короткий относительный путь нужен для ограничения AF_UNIX на macOS.
+        with tempfile.TemporaryDirectory(dir="tests") as directory:
+            path = str(Path(directory) / "control.sock")
+            try:
+                endpoint = TrackingEndpoint(self.ptz, path)
+            except PermissionError:
+                self.skipTest("Среда запрещает создание Unix-сокета")
+            try:
+                camera = Camera(path)
+                state = camera.arm()
+                lease = state["lease"]
+                self.assertEqual(state["position"], [2680, 117, 10])
+                self.assertEqual(camera.track(lease, (2800, 117), monotonic()+0.5)["code"], "confirmed")
+                self.assertTrue(self.ptz.manual("left").success)
+                self.assertFalse(camera.state(lease)["active"])
+                self.assertEqual(camera.state(lease)["reason"], "manual")
+                self.assertEqual(camera.track(lease, (2800, 117), monotonic()+0.5)["code"], "cancelled")
+                self.assertEqual(self.fake.moves, [Position(2730, 117, 10), Position(2680, 117, 10)])
+            finally:
+                endpoint.close()

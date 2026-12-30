@@ -68,6 +68,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3-av pyth
     && rm -rf /var/lib/apt/lists/*
 COPY bridge/__init__.py bridge/__init__.py
 COPY bridge/camera/ bridge/camera/
+COPY tools/head_tracking/ tools/head_tracking/
 COPY docker/camera-entrypoint.sh docker/camera-entrypoint.sh
 ENTRYPOINT ["/ros_entrypoint.sh", "/bin/bash", "/opt/maritime/docker/camera-entrypoint.sh"]
 CMD []
+
+
+# OpenTrack не получает учётных данных камеры, ROS2 и ISAPI ему не нужны.
+FROM ubuntu:26.04 AS head_tracking
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WORKDIR /opt/maritime
+RUN apt-get update && apt-get install -y --no-install-recommends python3 \
+    && rm -rf /var/lib/apt/lists/*
+COPY tools/head_tracking/ tools/head_tracking/
+ENTRYPOINT ["python3", "-u", "-m", "tools.head_tracking"]
+CMD ["serve"]

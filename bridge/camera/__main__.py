@@ -1,4 +1,5 @@
 import logging
+import os
 from time import monotonic
 
 import rclpy
@@ -10,10 +11,14 @@ from sensor_msgs.msg import CompressedImage
 from maritime_camera_interfaces.msg import CameraState
 from maritime_camera_interfaces.srv import CameraControl
 
+from tools.head_tracking import ENV_CAMERA_SOCKET
+from tools.head_tracking.ipc import IPCError
+from .tracking_ipc import TrackingEndpoint
+
 from . import (
     CAMERA_QOS_DEPTH, CONTROL_SERVICE, DISCOVERY_INTERVAL_S, DISCOVERY_S, EXECUTOR_THREADS, FRAME_ID, FRAME_INTERVAL_S,
     IMAGE_TOPIC, IMAGE_TYPE, JPEG_FORMAT, LOG_CAMERA_AUTH, LOG_CAMERA_CONFIG, LOG_EXTERNAL_VIDEO, LOG_FORMAT,
-    LOG_VIDEO_TYPE_CONFLICT, MAIN_MODULE,
+    LOG_VIDEO_TYPE_CONFLICT, LOG_TRACKING_IPC, MAIN_MODULE,
     MSG_DISABLED, NODE_NAME, NS_PER_S, STATE_INTERVAL_S, STATE_TOPIC,
 )
 from .config import AuthGate, CameraConfig
@@ -26,7 +31,7 @@ class CameraNode(Node):
     def __init__(self, config):
         super().__init__(NODE_NAME)
         self.config, self.gate = config, AuthGate()
-        self.controller = self.video = self.image_pub = None
+        self.controller = self.video = self.image_pub = self.tracking_endpoint = None
         self.auth_reported = self.external_reported = False
         self.discover_at = monotonic() + DISCOVERY_S
         self.image_group = MutuallyExclusiveCallbackGroup()
@@ -39,6 +44,12 @@ class CameraNode(Node):
         self.controller = PTZController(ISAPIClient(config, self.gate), self.gate)
         self.video = VideoSource(config, self.gate)
         self.controller.start()
+        path = os.environ.get(ENV_CAMERA_SOCKET)
+        if path:
+            try:
+                self.tracking_endpoint = TrackingEndpoint(self.controller, path)
+            except (OSError, IPCError):
+                self.get_logger().warning(LOG_TRACKING_IPC)
         self.video.start()
         self.control = self.create_service(CameraControl, CONTROL_SERVICE, self._control, callback_group=self.service_group)
         self.discovery = self.create_timer(DISCOVERY_INTERVAL_S, self._discover, callback_group=self.image_group)
@@ -101,6 +112,8 @@ class CameraNode(Node):
         return response
 
     def close(self):
+        if self.tracking_endpoint is not None:
+            self.tracking_endpoint.close()
         if self.controller is not None:
             self.controller.close()
         if self.video is not None:
