@@ -175,6 +175,9 @@ PYTHON
 
 ### Управление Docker
 ```
+# Запустить сервисы без Gazebo
+docker compose --profile combined up -d --build maritime_bridge lichtblick
+
 # Запустить все сервисы с аппаратным ускорением Gazebo
 docker compose -f compose.yaml -f compose.wslg.yaml --profile mavlink up -d
 

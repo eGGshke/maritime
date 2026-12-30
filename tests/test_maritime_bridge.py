@@ -47,6 +47,10 @@ WAIT_S = 5
 CLOCK = "tools.maritime_bridge.router.monotonic"
 LAYOUT_FILES = (ROOT / "foxglove" / "Maritime.json", ROOT / "lichtblick" / "Maritime.json")
 SERVICES_EXPECTED = {ROS_SERVICE, ARM_SERVICE, MAV_SERVICE}
+CHECK_TAB = "Проверка связи · 8768"
+CHECK_TOPICS = {"/mavlink/ATTITUDE", "/mavlink/HEARTBEAT", "/mavros/imu/data", "/mavros/state"}
+CHECK_ROS_REQUEST = {"broadcast": False, "command": 512, "confirmation": 0, "param1": 148.0}
+CHECK_MAV_REQUEST = {"position": "A"}
 
 
 def as_json(value):
@@ -155,6 +159,31 @@ class RouterTest(unittest.TestCase):
 
 
 class LayoutTest(unittest.TestCase):
+    def test_check_tab_has_both_sources_and_fixed_diagnostic_requests(self):
+        for path in LAYOUT_FILES:
+            with self.subTest(path=path):
+                layout = json.loads(path.read_text())
+                configs = layout["configById"]
+                tabs = [tab for tab in configs[layout["layout"]]["tabs"] if tab["title"] == CHECK_TAB]
+                self.assertEqual(len(tabs), 1)
+
+                def panels(node):
+                    if isinstance(node, dict):
+                        yield from panels(node["first"])
+                        yield from panels(node["second"])
+                    else:
+                        yield configs[node]
+
+                values = list(panels(tabs[0]["layout"]))
+                self.assertEqual(len(values), 6)
+                self.assertEqual({value["topicPath"] for value in values if "topicPath" in value}, CHECK_TOPICS)
+                calls = {value["serviceName"]: value for value in values if "serviceName" in value}
+                self.assertEqual(set(calls), {MAV_SERVICE, ROS_SERVICE})
+                self.assertEqual(json.loads(calls[MAV_SERVICE]["requestPayload"]), CHECK_MAV_REQUEST)
+                self.assertEqual(json.loads(calls[ROS_SERVICE]["requestPayload"]), CHECK_ROS_REQUEST)
+                self.assertFalse(any(value["editingMode"] for value in calls.values()))
+                self.assertIn("MAVLINK_SERVO_ENABLE=0", calls[MAV_SERVICE]["foxglovePanelTitle"])
+
     def test_combined_layouts_keep_control_panels_and_references(self):
         for path in LAYOUT_FILES:
             with self.subTest(path=path):
