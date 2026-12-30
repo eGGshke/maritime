@@ -206,7 +206,8 @@ class LayoutTest(unittest.TestCase):
                 self.assertEqual({value["serviceName"] for value in configs.values() if "serviceName" in value}, SERVICES_EXPECTED)
                 self.assertEqual(json.loads(configs["CallService!ros2Arm"]["requestPayload"]), {"value": True})
                 self.assertEqual(json.loads(configs["CallService!ros2Disarm"]["requestPayload"]), {"value": False})
-                self.assertEqual(json.loads(configs["CallService!ros2Servo"]["requestPayload"])["param2"], 1200.0)
+                self.assertIn("maritime.actuators.Rudder!ros2Rudder", configs)
+                self.assertIn("maritime.actuators.Servo!ros2Servo", configs)
 
 
 class WebSocketTest(unittest.IsolatedAsyncioTestCase):

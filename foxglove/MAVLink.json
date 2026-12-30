@@ -790,28 +790,6 @@
       "defaultExpanded": false,
       "foxglovePanelTitle": "Синхронизация времени · TIMESYNC"
     },
-    "CallService!ros2Rudder": {
-      "serviceName": "/mavros/cmd/command",
-      "requestPayload": "{\n  \"broadcast\": false,\n  \"command\": 183,\n  \"confirmation\": 0,\n  \"param1\": 1.0,\n  \"param2\": 1500.0\n}",
-      "layout": "horizontal",
-      "timeoutSeconds": 10,
-      "editingMode": true,
-      "foxglovePanelTitle": "Рулевой шток · проверьте выход и PWM",
-      "buttonText": "Отправить команду штоку",
-      "buttonTooltip": "ROS 2 · param1 — номер выхода, param2 — PWM в мкс. Проверьте оба значения перед отправкой на контроллер.",
-      "buttonColor": "#955020"
-    },
-    "CallService!ros2Servo": {
-      "serviceName": "/mavros/cmd/command",
-      "requestPayload": "{\n  \"broadcast\": false,\n  \"command\": 183,\n  \"confirmation\": 0,\n  \"param1\": 9.0,\n  \"param2\": 1200.0\n}",
-      "layout": "horizontal",
-      "timeoutSeconds": 10,
-      "editingMode": true,
-      "foxglovePanelTitle": "Сервопривод · проверьте выход и PWM",
-      "buttonText": "Отправить команду сервоприводу",
-      "buttonTooltip": "ROS 2 · param1 — номер выхода, param2 — PWM в мкс. Проверьте оба значения перед отправкой на контроллер.",
-      "buttonColor": "#1565a7"
-    },
     "CallService!ros2Arm": {
       "serviceName": "/mavros/cmd/arming",
       "requestPayload": "{\"value\":true}",
@@ -916,8 +894,8 @@
               "direction": "column",
               "first": {
                 "direction": "row",
-                "first": "CallService!ros2Rudder",
-                "second": "CallService!ros2Servo",
+                "first": "maritime.actuators.Rudder!ros2Rudder",
+                "second": "maritime.actuators.Servo!ros2Servo",
                 "splitPercentage": 50
               },
               "second": {
@@ -1203,6 +1181,12 @@
           }
         }
       ]
+    },
+    "maritime.actuators.Rudder!ros2Rudder": {
+      "foxglovePanelTitle": "Рулевой шток"
+    },
+    "maritime.actuators.Servo!ros2Servo": {
+      "foxglovePanelTitle": "Сервопривод"
     }
   },
   "globalVariables": {},

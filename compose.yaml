@@ -31,11 +31,24 @@ services:
     # DDS использует динамические UDP-порты и объявления сетевых адресов.
     network_mode: host
     init: true
+    stop_grace_period: 15s
     environment:
       RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
       ROS_AUTOMATIC_DISCOVERY_RANGE: ${ROS_AUTOMATIC_DISCOVERY_RANGE:-SUBNET}
       ROS_STATIC_PEERS: ${ROS_STATIC_PEERS-192.168.1.10}
+      ROS_ACTUATOR_ENABLE: ${ROS_ACTUATOR_ENABLE:-0}
+      ROS_ACTUATOR_LEASE_MS: ${ROS_ACTUATOR_LEASE_MS:-600}
+      ROS_ACTUATOR_PWM_MIN: ${ROS_ACTUATOR_PWM_MIN:-500}
+      ROS_ACTUATOR_PWM_MAX: ${ROS_ACTUATOR_PWM_MAX:-2500}
+      ROS_RUDDER_CHANNEL: ${ROS_RUDDER_CHANNEL:-1}
+      ROS_RUDDER_PWM_LEFT: ${ROS_RUDDER_PWM_LEFT:-500}
+      ROS_RUDDER_PWM_CENTER: ${ROS_RUDDER_PWM_CENTER:-1500}
+      ROS_RUDDER_PWM_RIGHT: ${ROS_RUDDER_PWM_RIGHT:-2500}
+      ROS_SERVO_CHANNEL: ${ROS_SERVO_CHANNEL:-9}
+      ROS_SERVO_PWM_LEFT: ${ROS_SERVO_PWM_LEFT:-500}
+      ROS_SERVO_PWM_CENTER: ${ROS_SERVO_PWM_CENTER:-1500}
+      ROS_SERVO_PWM_RIGHT: ${ROS_SERVO_PWM_RIGHT:-2500}
       # Явный выбор интерфейса сохраняется и для Foxglove Bridge, и для docker compose exec.
       CYCLONEDDS_URI: >-
         <CycloneDDS><Domain><General><Interfaces><NetworkInterface
@@ -48,7 +61,7 @@ services:
       - address:=${ROS_FOXGLOVE_HOST:-127.0.0.1}
       - port:=${ROS_FOXGLOVE_PORT:-8765}
       - capabilities:=${ROS_FOXGLOVE_CAPABILITIES:-[services,connectionGraph]}
-      - service_whitelist:=[^/mavros/cmd/command$$,^/mavros/cmd/arming$$]
+      - service_whitelist:=[^/mavros/cmd/command$$,^/mavros/cmd/arming$$,^/maritime/actuators/control$$]
 
   mavlink:
     profiles: [mavlink, combined]

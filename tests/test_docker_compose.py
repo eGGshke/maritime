@@ -34,7 +34,7 @@ COMMAND = "command"
 NETWORK = "network_mode"
 HOST_NETWORK = "host"
 LOOPBACK = "127.0.0.1"
-SERVICE_FILTER = "service_whitelist:=[^/mavros/cmd/command$,^/mavros/cmd/arming$]"
+SERVICE_FILTER = "service_whitelist:=[^/mavros/cmd/command$,^/mavros/cmd/arming$,^/maritime/actuators/control$]"
 CAPABILITIES = "capabilities:=[services,connectionGraph]"
 READ_ONLY_CAPABILITIES = "capabilities:=[connectionGraph]"
 DDS_URI = "CYCLONEDDS_URI"
@@ -106,6 +106,12 @@ class DockerComposeTest(unittest.TestCase):
         self.assertNotIn("devices", services[SIMULATOR])
         self.assertEqual(services[ROS2][ENVIRONMENT]["RMW_IMPLEMENTATION"], "rmw_cyclonedds_cpp")
         self.assertEqual(services[ROS2][ENVIRONMENT]["ROS_STATIC_PEERS"], "192.168.1.10")
+        self.assertEqual(services[ROS2][ENVIRONMENT]["ROS_ACTUATOR_ENABLE"], "0")
+        self.assertEqual(services[ROS2][ENVIRONMENT]["ROS_RUDDER_CHANNEL"], "1")
+        self.assertEqual(services[ROS2][ENVIRONMENT]["ROS_SERVO_CHANNEL"], "9")
+        for target in ("RUDDER", "SERVO"):
+            self.assertEqual([services[ROS2][ENVIRONMENT][f"ROS_{target}_PWM_{direction}"]
+                              for direction in ("LEFT", "CENTER", "RIGHT")], ["500", "1500", "2500"])
         command = [arg.replace("$$", "$") for arg in services[ROS2][COMMAND]]
         self.assertIn(f"address:={LOOPBACK}", command)
         self.assertIn(SERVICE_FILTER, command)

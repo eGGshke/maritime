@@ -47,7 +47,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-lyrical-rmw-cyclonedds-cpp ros-lyrical-mavros-msgs \
         ros-lyrical-foxglove-bridge ros-lyrical-xacro ros-lyrical-robot-state-publisher \
         ros-lyrical-sensor-msgs-py ros-lyrical-tf2-msgs \
-        iproute2 iputils-ping tcpdump \
+        ros-lyrical-ament-cmake ros-lyrical-rosidl-default-generators \
+        ros-lyrical-rosidl-default-runtime python3-colcon-common-extensions \
+        build-essential cmake iproute2 iputils-ping tcpdump \
     && rm -rf /var/lib/apt/lists/*
+COPY tools/actuators/interfaces/ /opt/maritime-ros/src/maritime_actuator_interfaces/
+RUN /bin/bash -c 'source /opt/ros/lyrical/setup.bash && cd /opt/maritime-ros && colcon build --merge-install'
+COPY tools/actuators/ /opt/maritime/tools/actuators/
+COPY docker/ros2-entrypoint.sh /opt/maritime/docker/ros2-entrypoint.sh
 ENV RMW_IMPLEMENTATION=rmw_cyclonedds_cpp PYTHONUNBUFFERED=1
 WORKDIR /opt/maritime
+ENTRYPOINT ["/ros_entrypoint.sh", "/bin/bash", "/opt/maritime/docker/ros2-entrypoint.sh"]

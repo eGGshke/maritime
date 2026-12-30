@@ -23,7 +23,7 @@ PROTOCOLS = ("foxglove.sdk.v1", "foxglove.websocket.v1")
 ENCODINGS = ("json", "cdr")
 MAVLINK_PREFIX = "/mavlink/"
 ALLOWED_SERVICES = {
-    ROS2: frozenset(("/mavros/cmd/command", "/mavros/cmd/arming")),
+    ROS2: frozenset(("/mavros/cmd/command", "/mavros/cmd/arming", "/maritime/actuators/control")),
     MAVLINK: frozenset(("/mavlink/servo/control",)),
 }
 

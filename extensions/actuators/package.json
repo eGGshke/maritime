@@ -1,0 +1,8 @@
+{
+  "name": "actuators",
+  "publisher": "maritime",
+  "displayName": "maritime.actuators",
+  "version": "0.1.0",
+  "description": "Momentary rudder and servo controls for Maritime",
+  "main": "index.js"
+}

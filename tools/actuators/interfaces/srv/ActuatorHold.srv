@@ -1,0 +1,6 @@
+string target
+string token
+string action
+---
+bool success
+string message

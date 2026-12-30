@@ -56,11 +56,9 @@ RESULT_TOPIC = "/mavlink/servo/result"
 SERVO_TOPIC = "/mavlink/SERVO_OUTPUT_RAW"
 COMMAND_TAB = "Команды"
 ROS2_TAB = "ROS 2 · 8765"
-ROS2_SERVICE = "/mavros/cmd/command"
 ROS2_ARMING_SERVICE = "/mavros/cmd/arming"
 ROS2_FEEDBACK = {"/mavros/state", "/mavros/rc/out", "/mavros/statustext/recv"}
-ROS2_OUTPUTS = {"CallService!ros2Rudder": (1.0, 1500.0), "CallService!ros2Servo": (9.0, 1200.0)}
-ROS2_REQUEST = {"broadcast": False, "command": 183, "confirmation": 0}
+ROS2_OUTPUTS = {"maritime.actuators.Rudder!ros2Rudder", "maritime.actuators.Servo!ros2Servo"}
 ROS2_ARMING = {"CallService!ros2Arm": ("ARM", True), "CallService!ros2Disarm": ("DISARM", False)}
 ROS2_TIMEOUT_S = 10
 BUTTON_TEXT = "buttonText"
@@ -71,7 +69,6 @@ EDITING_MODE = "editingMode"
 TIMEOUT_SECONDS = "timeoutSeconds"
 USER_NODES = "userNodes"
 PANEL_CONFIGS = "configById"
-BROADCAST = "broadcast"
 SERVO_SERVICE = "/mavlink/servo/control"
 SERVICE_PANEL = "CallService!"
 BUTTONS = [{"position": "A"}, {"position": "B"}]
@@ -130,6 +127,8 @@ class MavlinkFoxgloveTest(unittest.TestCase):
                 self.assertEqual(tab_title, COMMAND_TAB)
                 self.assertEqual(config[SERVICE_NAME], SERVO_SERVICE)
                 commands.append(json.loads(config[REQUEST_PAYLOAD]))
+            elif node in ROS2_OUTPUTS:
+                self.assertEqual(tab_title, ROS2_TAB)
             elif node.startswith("RawMessages!"):
                 topic = config["topicPath"]
                 if tab_title == ROS2_TAB:
@@ -167,7 +166,7 @@ class MavlinkFoxgloveTest(unittest.TestCase):
             if isinstance(node, dict):
                 yield from service_ids(node["first"])
                 yield from service_ids(node["second"])
-            elif node.startswith(SERVICE_PANEL):
+            elif node.startswith(SERVICE_PANEL) or node in ROS2_OUTPUTS:
                 yield node
 
         for path in ROS2_LAYOUTS:
@@ -178,14 +177,8 @@ class MavlinkFoxgloveTest(unittest.TestCase):
                 tabs = configs[layout["layout"]]["tabs"]
                 tab, = [item for item in tabs if item["title"] == ROS2_TAB]
                 self.assertCountEqual(service_ids(tab["layout"]), [*ROS2_OUTPUTS, *ROS2_ARMING])
-                for panel_id, (output, pwm) in ROS2_OUTPUTS.items():
-                    panel = configs[panel_id]
-                    self.assertEqual(panel[SERVICE_NAME], ROS2_SERVICE)
-                    self.assertIs(panel[EDITING_MODE], True)
-                    self.assertEqual(panel[TIMEOUT_SECONDS], ROS2_TIMEOUT_S)
-                    request = json.loads(panel[REQUEST_PAYLOAD])
-                    self.assertEqual(request, dict(ROS2_REQUEST, param1=output, param2=pwm))
-                    self.assertIs(request[BROADCAST], False)
+                for panel_id in ROS2_OUTPUTS:
+                    self.assertNotIn(SERVICE_NAME, configs[panel_id])
                 for panel_id, (label, armed) in ROS2_ARMING.items():
                     panel = configs[panel_id]
                     self.assertEqual(panel[SERVICE_NAME], ROS2_ARMING_SERVICE)

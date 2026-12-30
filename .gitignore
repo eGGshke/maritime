@@ -13,3 +13,5 @@ __pycache__/
 # Local integration runs; test sources and small fixtures remain versioned.
 /tests/fixtures/environment_runs/
 /tests/fixtures/p008/generated/
+
+/extensions/actuators/*.foxe
