@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 import logging
 import struct
+from time import monotonic
 
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
@@ -12,7 +13,7 @@ from websockets.exceptions import WebSocketException
 
 from . import (
     CLOSE_TIMEOUT_S, HOST, MAX_FRAME_BYTES, OPEN_TIMEOUT_S, PROTOCOLS, QUEUE_SIZE, RECONNECT_S, SEND_TIMEOUT_S,
-    SOURCE_ERROR, TICK_S,
+    SOURCE_ERROR, TICK_S, VIDEO_MAX_AGE_S,
 )
 from .router import Router
 
@@ -24,6 +25,7 @@ class Kind(Enum):
     CONNECT = auto()
     FRAME = auto()
     DISCONNECT = auto()
+    VIDEO = auto()
 
 
 @dataclass(frozen=True)
@@ -32,6 +34,8 @@ class Event:
     source: str | None
     socket: object
     frame: bytes | str | None = None
+    video_id: int | None = None
+    received_at: float | None = None
 
 
 class Session:
@@ -41,6 +45,7 @@ class Session:
         self.router = Router()
         self.connections = {}
         self.events = asyncio.Queue(maxsize=QUEUE_SIZE)
+        self.video = {}
 
     async def _read_client(self):
         try:
@@ -59,7 +64,7 @@ class Session:
                     try:
                         await self.events.put(Event(Kind.CONNECT, source, socket))
                         async for frame in socket:
-                            await self.events.put(Event(Kind.FRAME, source, socket, frame))
+                            await self._source_event(source, socket, frame)
                     except asyncio.CancelledError:
                         # Нормальное закрытие при уходе клиента, а не WebSocket 1011.
                         return
@@ -67,6 +72,17 @@ class Session:
                 LOGGER.debug(SOURCE_ERROR, source, error)
             await self.events.put(Event(Kind.DISCONNECT, source, socket))
             await asyncio.sleep(RECONNECT_S)
+
+    async def _source_event(self, source, socket, frame):
+        remote_id = self.router.camera_subscription(source, frame)
+        if remote_id is None:
+            await self.events.put(Event(Kind.FRAME, source, socket, frame))
+            return
+        key = source, socket, remote_id
+        queued = key in self.video
+        self.video[key] = Event(Kind.FRAME, source, socket, frame, received_at=monotonic())
+        if not queued:
+            await self.events.put(Event(Kind.VIDEO, source, socket, video_id=remote_id))
 
     async def _send_client(self, frame):
         await asyncio.wait_for(self.client.send(frame), SEND_TIMEOUT_S)
@@ -105,6 +121,10 @@ class Session:
             except TimeoutError:
                 await self._deliver(self.router.expire())
                 continue
+            if event.kind == Kind.VIDEO:
+                event = self.video.pop((event.source, event.socket, event.video_id))
+                if monotonic() - event.received_at > VIDEO_MAX_AGE_S:
+                    continue
             if event.source is None:
                 if event.kind == Kind.DISCONNECT:
                     return

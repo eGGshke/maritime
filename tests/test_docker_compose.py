@@ -28,13 +28,15 @@ ROS2 = "ros2"
 MAVLINK = "mavlink"
 COMBINED = "combined"
 MARITIME_BRIDGE = "maritime_bridge"
+CAMERA = "camera"
+CAMERA_ENV = {"CAM_IP": "192.0.2.64", "CAM_USER": "fixture", "CAM_PASSWORD": "fixture-password"}
 SERVICES = "services"
 ENVIRONMENT = "environment"
 COMMAND = "command"
 NETWORK = "network_mode"
 HOST_NETWORK = "host"
 LOOPBACK = "127.0.0.1"
-SERVICE_FILTER = "service_whitelist:=[^/mavros/cmd/command$,^/mavros/cmd/arming$,^/maritime/actuators/control$]"
+SERVICE_FILTER = "service_whitelist:=[^/mavros/cmd/command$,^/mavros/cmd/arming$,^/maritime/actuators/control$,^/bekt/camera/control$]"
 CAPABILITIES = "capabilities:=[services,connectionGraph]"
 READ_ONLY_CAPABILITIES = "capabilities:=[connectionGraph]"
 DDS_URI = "CYCLONEDDS_URI"
@@ -123,9 +125,23 @@ class DockerComposeTest(unittest.TestCase):
         bridge = services[MARITIME_BRIDGE]
         self.assertEqual(bridge[NETWORK], HOST_NETWORK)
         self.assertEqual(bridge["build"]["target"], MARITIME_BRIDGE)
-        self.assertEqual(set(bridge["depends_on"]), {ROS2, MAVLINK})
+        self.assertEqual(set(bridge["depends_on"]), {ROS2, MAVLINK, CAMERA})
         self.assertEqual(bridge[COMMAND], ["--port", "18008", "--ros2-url", "ws://127.0.0.1:18005",
                                            "--mavlink-url", "ws://127.0.0.1:18007"])
+
+    def test_camera_credentials_are_isolated_and_dds_matches_ros2(self):
+        services = self.config(profile=COMBINED, overrides=CAMERA_ENV)[SERVICES]
+        camera = services[CAMERA]
+        self.assertEqual(camera[NETWORK], HOST_NETWORK)
+        self.assertEqual(camera["build"]["target"], CAMERA)
+        self.assertNotIn("ports", camera)
+        self.assertEqual({key: camera[ENVIRONMENT][key] for key in CAMERA_ENV}, CAMERA_ENV)
+        self.assertEqual(camera[ENVIRONMENT][DDS_URI], services[ROS2][ENVIRONMENT][DDS_URI])
+        for name, service in services.items():
+            if name != CAMERA:
+                self.assertFalse(set(CAMERA_ENV) & set(service.get(ENVIRONMENT, {})))
+        disabled = self.config(profile=COMBINED)[SERVICES][CAMERA][ENVIRONMENT]
+        self.assertTrue(all(not disabled[key] for key in CAMERA_ENV))
 
     def test_ros2_network_settings_and_read_only_capability_are_configurable(self):
         overrides = {"ROS_DOMAIN_ID": "7", "ROS_STATIC_PEERS": "192.0.2.10;192.0.2.20", "ROS_FOXGLOVE_PORT": "18000",

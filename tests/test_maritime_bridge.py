@@ -11,7 +11,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 
 from tools.maritime_bridge.router import Router
-from tools.maritime_bridge.server import start_server
+from tools.maritime_bridge.server import Session, Kind, start_server
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +25,9 @@ ROS_TOPIC = "/mavros/state"
 MAV_TOPIC = "/mavlink/HEARTBEAT"
 ROS_SERVICE = "/mavros/cmd/command"
 ARM_SERVICE = "/mavros/cmd/arming"
+CAMERA_SERVICE = "/bekt/camera/control"
+CAMERA_TYPE = "maritime_camera_interfaces/srv/CameraControl"
+CAMERA_TOPIC = "/bekt/camera/image_raw/compressed"
 MAV_SERVICE = "/mavlink/servo/control"
 OTHER_SERVICE = "/not_allowed"
 ROS_TYPE = "mavros_msgs/srv/CommandLong"
@@ -142,6 +145,14 @@ class RouterTest(unittest.TestCase):
         self.assertEqual(self.router.source_frame(ROS, service(ROS_SERVICE, ROS_TYPE)), [])
         self.assertIsNone(self.router.client_frame(message(2, self.ros_service, CLIENT_CALL, CDR, CDR_PAYLOAD))[0][0])
 
+    def test_camera_service_is_only_routed_to_ros2(self):
+        self.assertEqual(self.router.source_frame(MAV, service(CAMERA_SERVICE, CAMERA_TYPE, REMOTE_ID + 1)), [])
+        accepted = self.router.source_frame(ROS, service(CAMERA_SERVICE, CAMERA_TYPE, REMOTE_ID + 1))
+        local_id = advertised(accepted, "services")["id"]
+        actions = self.router.client_frame(message(2, local_id, CLIENT_CALL, CDR, CDR_PAYLOAD))
+        self.assertEqual(actions[0][0], ROS)
+        self.assertEqual(HEADER.unpack_from(actions[0][1])[1], REMOTE_ID + 1)
+
     def test_upstream_failure_remaps_call_id_and_timeout(self):
         with patch(CLOCK, return_value=0):
             request = message(2, self.mav_service, CLIENT_CALL, JSON, JSON_PAYLOAD)
@@ -159,7 +170,7 @@ class RouterTest(unittest.TestCase):
 
 
 class LayoutTest(unittest.TestCase):
-    def test_camera_tab_is_only_ui(self):
+    def test_camera_tab_preserves_existing_panels(self):
         for path in LAYOUT_FILES:
             with self.subTest(path=path):
                 layout = json.loads(path.read_text())
@@ -224,6 +235,24 @@ class LayoutTest(unittest.TestCase):
 
 
 class WebSocketTest(unittest.IsolatedAsyncioTestCase):
+    async def test_video_queue_keeps_only_latest_preserving_other_events(self):
+        session = Session(None, {})
+        session.router.source_frame(ROS, as_json(INFO))
+        channel = advertised(session.router.source_frame(ROS, advertisement(CAMERA_TOPIC, "cdr")), "channels")
+        actions = session.router.client_frame(event("subscribe", subscriptions=[{"id": CLIENT_SUB, "channelId": channel["id"]}]))
+        remote_id = json.loads(actions[0][1])["subscriptions"][0]["id"]
+        socket = object()
+        frames = [DATA_HEADER.pack(1, remote_id, TIMESTAMP + offset) + CDR_PAYLOAD for offset in range(3)]
+        for frame in frames:
+            await session._source_event(ROS, socket, frame)
+        await session._source_event(ROS, socket, as_json(INFO))
+        self.assertEqual(session.events.qsize(), 2)
+        marker = session.events.get_nowait()
+        self.assertEqual(marker.kind, Kind.VIDEO)
+        newest = session.video.pop((marker.source, marker.socket, marker.video_id))
+        self.assertEqual(newest.frame, frames[-1])
+        self.assertEqual(session.events.get_nowait().frame, as_json(INFO))
+
     async def test_upstream_reconnect_does_not_repeat_pending_call(self):
         requests = []
 

@@ -86,25 +86,57 @@ async function run() {
     assert(intervals.size === 0, "no timers after unmount");
   }
   const panelElement = new Element();
-  const transport = [];
-  const context = { panelElement, callService: (...args) => transport.push(args),
-    advertise: (...args) => transport.push(args), publish: (...args) => transport.push(args) };
+  const transport = [], subscriptions = [];
+  const cameraState = { topic: "/bekt/camera/state", message: { control_available: true, busy: false,
+    stop_available: true, position_valid: true, azimuth: 2680, elevation: 117, absolute_zoom: 10, status: "PTZ готов" } };
+  const image = stamp => ({ topic: "/bekt/camera/image_raw/compressed", message: { header: { stamp: { sec: stamp, nanosec: 0 } } } });
+  let time = 0;
+  Object.defineProperty(globalThis, "performance", { configurable: true, value: { now: () => time } });
+  let cameraRespond = () => Promise.resolve({ success: true, result: "confirmed", message: "Положение подтверждено" });
+  const context = { panelElement, watch() {}, subscribe: items => subscriptions.push(...items),
+    callService: (...args) => { transport.push(args); return cameraRespond(...args); } };
   const cleanup = panels.get("CameraPTZ").initPanel(context);
   const root = panelElement.children[0];
   const controls = [...root.children[0].children, ...root.children[1].children];
   assert(controls.length === 7, "four directions, stop and two zoom controls");
   assert(controls.map(button => button.textContent).join("|") ===
     "↑ Вверх|← Влево|Стоп|Вправо →|↓ Вниз|Зум −|Зум +", "PTZ labels");
+  assert(subscriptions.length === 2, "state and image subscriptions");
   for (const button of controls) {
-    assert(button.disabled === true, "PTZ placeholder is disabled");
-    button.emit("pointerdown", pointer);
-    button.emit("pointerup", pointer);
+    assert(button.disabled === true, "PTZ unavailable without fresh state");
     button.emit("click", pointer);
   }
+  assert(transport.length === 0, "opening and disabled controls never command motion");
+  context.onRender({ currentFrame: [cameraState, image(1)] }, () => {});
+  assert(controls.every(button => !button.disabled), "fresh camera state enables commands");
+  assert(root.children[2].textContent.includes("кадр/с"), "status shows client frame rate");
+  for (const button of controls) { button.emit("click", pointer); await flush(); }
+  assert(transport.map(item => item[1].action).join(",") === "up,left,stop,right,down,zoom_out,zoom_in", "one call per press");
+  assert(transport.every(item => item[0] === "/bekt/camera/control"), "camera calls only its own ROS 2 service");
+  let moving;
+  cameraRespond = (_, request) => request.action === "left" ? new Promise(resolve => { moving = resolve; }) :
+    Promise.resolve({ success: true, message: "Стоп подтверждён" });
+  controls[1].emit("click", pointer);
+  controls[3].emit("click", pointer);
+  assert(controls[3].disabled && !controls[2].disabled, "pending step blocks another step, not stop");
+  controls[2].emit("click", pointer);
+  await flush();
+  moving({ success: true, message: "late" });
+  await flush();
+  assert(root.children[2].textContent.includes("Стоп подтверждён"), "old result cannot overwrite stop");
+  assert(transport.length === 9, "no second movement while pending");
+  time = 6000;
+  pulse();
+  assert(controls.every(button => button.disabled), "stale state disables controls");
+  assert(root.children[2].textContent.includes("нет сигнала"), "signal loss within five seconds");
+  context.onRender({ currentFrame: [cameraState, image(2)] }, () => {});
+  assert(controls.every(button => !button.disabled), "recover after fresh video and PTZ state");
+  context.onRender({ didSeek: true }, () => {});
+  assert(controls.every(button => button.disabled), "seek clears stale control state");
   cleanup();
   await flush();
   assert(root.removed, "camera panel cleaned up");
-  assert(transport.length === 0 && intervals.size === 0 && timeouts.size === 0, "camera panel never invokes transport or timers");
+  assert(transport.length === 9 && intervals.size === 0 && timeouts.size === 0, "no automatic PTZ commands or leaked timers");
 }
 run().then(() => {
   if (typeof print === "function") print("Actuator panel: OK");

@@ -22,8 +22,10 @@ SOURCE_ERROR = "%s: %s"
 PROTOCOLS = ("foxglove.sdk.v1", "foxglove.websocket.v1")
 ENCODINGS = ("json", "cdr")
 MAVLINK_PREFIX = "/mavlink/"
+CAMERA_IMAGE_TOPIC = "/bekt/camera/image_raw/compressed"
+CAMERA_CONTROL_SERVICE = "/bekt/camera/control"
 ALLOWED_SERVICES = {
-    ROS2: frozenset(("/mavros/cmd/command", "/mavros/cmd/arming", "/maritime/actuators/control")),
+    ROS2: frozenset(("/mavros/cmd/command", "/mavros/cmd/arming", "/maritime/actuators/control", CAMERA_CONTROL_SERVICE)),
     MAVLINK: frozenset(("/mavlink/servo/control",)),
 }
 
@@ -72,6 +74,7 @@ CLOSE_TIMEOUT_S = 1
 SEND_TIMEOUT_S = 5
 MAX_FRAME_BYTES = 32 * 1024 * 1024
 QUEUE_SIZE = 64
+VIDEO_MAX_AGE_S = 1.0
 
 WARNING_LEVEL = 1
 ERROR_LEVEL = 2

@@ -16,15 +16,27 @@ const LABEL = {
 };
 const CAMERA_PANEL = "CameraPTZ";
 const CAMERA_TITLE = "Управление камерой · PTZ";
-const CAMERA_STATUS = "Управление камерой пока не подключено";
+const CAMERA_SERVICE = "/bekt/camera/control";
+const CAMERA_STATE_TOPIC = "/bekt/camera/state";
+const CAMERA_IMAGE_TOPIC = "/bekt/camera/image_raw/compressed";
+const CAMERA_STATUS = "PTZ недоступен";
+const CAMERA_STOP = "stop";
+const CAMERA_SIGNAL_MS = 4500;
+const CAMERA_STATE_MS = 2500;
+const CAMERA_WINDOW_MS = 3000;
+const CAMERA_REFRESH_MS = 250;
+const CAMERA_RESPONSE_MS = 18000;
+const CAMERA_WAIT = "Ожидается подтверждение камеры";
+const CAMERA_UNKNOWN = "Результат неизвестен. Проверьте положение камеры.";
+const CAMERA_NO_VIDEO = "Видео: нет сигнала";
 const CAMERA_DPAD = [
-  { label: "↑ Вверх", area: "up" },
-  { label: "← Влево", area: "left" },
-  { label: "Стоп", area: "stop" },
-  { label: "Вправо →", area: "right" },
-  { label: "↓ Вниз", area: "down" },
+  { label: "↑ Вверх", area: "up", action: "up" },
+  { label: "← Влево", area: "left", action: LEFT },
+  { label: "Стоп", area: "stop", action: CAMERA_STOP },
+  { label: "Вправо →", area: "right", action: RIGHT },
+  { label: "↓ Вниз", area: "down", action: "down" },
 ];
-const CAMERA_ZOOM = [{ label: "Зум −" }, { label: "Зум +" }];
+const CAMERA_ZOOM = [{ label: "Зум −", action: "zoom_out" }, { label: "Зум +", action: "zoom_in" }];
 
 function initPanel(context, target) {
   const root = document.createElement("div");
@@ -193,17 +205,92 @@ function initCameraPanel(context) {
     gridTemplateAreas: '". up ." "left stop right" ". down ."', gap: "8px" });
   const zoom = document.createElement("div");
   Object.assign(zoom.style, { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" });
+  const buttons = [];
+  const clock = () => globalThis.performance?.now() ?? Date.now();
+  let state, stateAt, frameAt, lastStamp, firstFrameAt, disposed = false, pending, sequence = 0, lastResult;
+  let transportFault = false;
+  let frames = [];
+  const waits = new Set();
+
+  function available(now = clock()) {
+    return !disposed && !transportFault && typeof context.callService === "function" && stateAt !== undefined &&
+      now - stateAt <= CAMERA_STATE_MS;
+  }
+
+  function enabled(action) {
+    if (!available()) return false;
+    if (action === CAMERA_STOP) return state?.stop_available === true && pending !== CAMERA_STOP;
+    return state?.control_available === true && !state.busy && !pending;
+  }
+
+  function refresh() {
+    if (disposed) return;
+    const now = clock();
+    frames = frames.filter(time => now - time <= CAMERA_WINDOW_MS);
+    const hasVideo = frameAt !== undefined && now - frameAt <= CAMERA_SIGNAL_MS;
+    const duration = Math.max(1000, Math.min(CAMERA_WINDOW_MS, now - (firstFrameAt ?? now)));
+    const fps = frames.length * 1000 / duration;
+    const videoLabel = hasVideo ? `Видео: ${fps.toFixed(1)} кадр/с` : CAMERA_NO_VIDEO;
+    for (const { button, action } of buttons) {
+      button.disabled = !enabled(action);
+      button.style.opacity = button.disabled ? "0.6" : "1";
+      button.style.cursor = button.disabled ? "not-allowed" : "pointer";
+    }
+    const ptz = available(now) ? (state?.status ?? CAMERA_STATUS) : CAMERA_STATUS;
+    const position = available(now) && state?.position_valid ?
+      ` · ${(state.azimuth / 10).toFixed(1)}° / ${(state.elevation / 10).toFixed(1)}° / ${(state.absolute_zoom / 10).toFixed(1)}×` : "";
+    status.textContent = `${videoLabel} · ${ptz}${position}${lastResult ? ` · ${lastResult}` : ""}`;
+  }
+
+  async function send(action) {
+    if (!enabled(action)) return;
+    const serial = ++sequence;
+    pending = action;
+    lastResult = CAMERA_WAIT;
+    refresh();
+    let timer, cancelWait;
+    try {
+      const result = await Promise.race([
+        context.callService(CAMERA_SERVICE, { action }),
+        new Promise((_, reject) => {
+          cancelWait = () => { clearTimeout(timer); reject(new Error(CAMERA_UNKNOWN)); };
+          timer = setTimeout(cancelWait, CAMERA_RESPONSE_MS);
+          waits.add(cancelWait);
+        }),
+      ]);
+      if (!disposed && sequence === serial) lastResult = result?.message ?? CAMERA_UNKNOWN;
+    } catch {
+      if (!disposed && sequence === serial) {
+        lastResult = CAMERA_UNKNOWN;
+        // API панели не предоставляет список сервисов. После отказа не предлагаем повтор до обновления источника.
+        transportFault = true;
+      }
+    } finally {
+      clearTimeout(timer);
+      waits.delete(cancelWait);
+      if (!disposed && sequence === serial) { pending = undefined; refresh(); }
+    }
+  }
+
+  function reset() {
+    state = stateAt = frameAt = firstFrameAt = lastStamp = pending = lastResult = undefined;
+    frames = [];
+    transportFault = false;
+    sequence++;
+    for (const cancel of waits) cancel();
+  }
 
   function makeCameraButton(config) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = config.label;
-    // Пока нет контракта PTZ: кнопки не регистрируют обработчики и не обращаются к транспорту.
     button.disabled = true;
     Object.assign(button.style, { font: "inherit", fontWeight: "600", minHeight: "54px", padding: "6px",
       overflowWrap: "anywhere", borderRadius: "6px", border: "1px solid currentColor", opacity: "0.6",
       cursor: "not-allowed", color: "inherit", background: "transparent" });
     if (config.area) button.style.gridArea = config.area;
+    buttons.push({ button, action: config.action });
+    button.addEventListener("click", () => { void send(config.action); });
     return button;
   }
 
@@ -212,7 +299,43 @@ function initCameraPanel(context) {
   root.append(directions, zoom, status);
   context.panelElement.append(root);
   context.setDefaultPanelTitle?.(CAMERA_TITLE);
-  return () => root.remove();
+  context.onRender = (render, done) => {
+    if (render.didSeek) reset();
+    if (render.topics && !render.topics.some(topic => topic.name === CAMERA_STATE_TOPIC)) {
+      state = stateAt = pending = undefined;
+      transportFault = false;
+      sequence++;
+    }
+    if (render.topics && !render.topics.some(topic => topic.name === CAMERA_IMAGE_TOPIC)) {
+      frameAt = firstFrameAt = lastStamp = undefined;
+      frames = [];
+    }
+    const now = clock();
+    for (const event of render.currentFrame ?? []) {
+      if (event.topic === CAMERA_STATE_TOPIC) {
+        if (stateAt === undefined || now - stateAt > CAMERA_STATE_MS) transportFault = false;
+        state = event.message;
+        stateAt = now;
+      } else if (event.topic === CAMERA_IMAGE_TOPIC) {
+        const stamp = event.message?.header?.stamp;
+        const key = stamp && (stamp.sec || stamp.nanosec || stamp.nsec) ? `${stamp.sec}:${stamp.nanosec ?? stamp.nsec}` : undefined;
+        if (key !== undefined && lastStamp === key) continue;
+        lastStamp = key;
+        if (frameAt === undefined || now - frameAt > CAMERA_SIGNAL_MS) { frames = []; firstFrameAt = now; }
+        frameAt = now;
+        frames.push(now);
+      }
+    }
+    refresh();
+    done();
+  };
+  context.watch("topics");
+  context.watch("currentFrame");
+  context.watch("didSeek");
+  context.subscribe([{ topic: CAMERA_STATE_TOPIC }, { topic: CAMERA_IMAGE_TOPIC }]);
+  const refreshTimer = setInterval(refresh, CAMERA_REFRESH_MS);
+  refresh();
+  return () => { disposed = true; reset(); clearInterval(refreshTimer); context.unsubscribeAll?.(); root.remove(); };
 }
 
 // Foxglove передаёт объект module, но не гарантирует отдельную переменную exports.

@@ -52,9 +52,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential cmake iproute2 iputils-ping tcpdump \
     && rm -rf /var/lib/apt/lists/*
 COPY tools/actuators/interfaces/ /opt/maritime-ros/src/maritime_actuator_interfaces/
-RUN /bin/bash -c 'source /opt/ros/lyrical/setup.bash && cd /opt/maritime-ros && colcon build --merge-install'
+COPY bridge/camera/interfaces/ /opt/maritime-ros/src/maritime_camera_interfaces/
+RUN /bin/bash -c 'source /opt/ros/lyrical/setup.bash && cd /opt/maritime-ros && colcon build --merge-install \
+    && source install/local_setup.bash && ros2 interface show maritime_camera_interfaces/srv/CameraControl >/dev/null \
+    && ros2 interface show maritime_actuator_interfaces/srv/ActuatorHold >/dev/null'
 COPY tools/actuators/ /opt/maritime/tools/actuators/
 COPY docker/ros2-entrypoint.sh /opt/maritime/docker/ros2-entrypoint.sh
 ENV RMW_IMPLEMENTATION=rmw_cyclonedds_cpp PYTHONUNBUFFERED=1
 WORKDIR /opt/maritime
 ENTRYPOINT ["/ros_entrypoint.sh", "/bin/bash", "/opt/maritime/docker/ros2-entrypoint.sh"]
+
+# Отдельный процесс получает только собственные параметры камеры, не переменные приводов.
+FROM ros2 AS camera
+RUN apt-get update && apt-get install -y --no-install-recommends python3-av python3-pil python3-requests \
+    && rm -rf /var/lib/apt/lists/*
+COPY bridge/__init__.py bridge/__init__.py
+COPY bridge/camera/ bridge/camera/
+COPY docker/camera-entrypoint.sh docker/camera-entrypoint.sh
+ENTRYPOINT ["/ros_entrypoint.sh", "/bin/bash", "/opt/maritime/docker/camera-entrypoint.sh"]
+CMD []

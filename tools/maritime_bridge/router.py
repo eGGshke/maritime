@@ -6,7 +6,7 @@ import json
 from time import monotonic
 
 from . import (
-    ADVERTISE, ADVERTISE_SERVICES, ALLOWED_SERVICES, CALL_ID, CALL_TIMEOUT_S, CAPABILITIES, CHANNEL_ID,
+    ADVERTISE, ADVERTISE_SERVICES, ALLOWED_SERVICES, CALL_ID, CALL_TIMEOUT_S, CAMERA_IMAGE_TOPIC, CAPABILITIES, CHANNEL_ID,
     CHANNEL_IDS, CHANNELS, DUPLICATE_CALL, DUPLICATE_SUBSCRIPTION, ENCODINGS, ERROR_LEVEL,
     ID, INVALID_ENCODING, INVALID_FRAME, LEVEL, MAVLINK, MAVLINK_PREFIX, MAX_PENDING, MESSAGE, MESSAGE_DATA,
     MESSAGE_HEADER, NAME, OP, REMOVE_STATUS, RESPONSE_TIMEOUT, SERIAL_START, SERVER_INFO, SERVER_NAME,
@@ -181,6 +181,16 @@ class Router:
                 header = SERVICE_HEADER.pack(SERVICE_RESPONSE, call.service_id, call.client_id, length)
                 return [(None, header + frame[SERVICE_HEADER.size:])]
         return []
+
+    def camera_subscription(self, source, frame):
+        if not isinstance(frame, bytes) or len(frame) < MESSAGE_HEADER.size or frame[0] != MESSAGE_DATA:
+            return None
+        _, remote_id, _ = MESSAGE_HEADER.unpack_from(frame)
+        subscription = self.remote_subscriptions.get(remote_id)
+        if subscription is None or subscription.source != source:
+            return None
+        route = self.channels.get(subscription.channel_id)
+        return remote_id if route is not None and route.name == CAMERA_IMAGE_TOPIC else None
 
     def source_frame(self, source, frame):
         if isinstance(frame, bytes):
